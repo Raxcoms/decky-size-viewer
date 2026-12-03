@@ -30,6 +30,14 @@ class StorageTests(unittest.TestCase):
             self.assertIsNone(installed_size(-1, root))
             self.assertEqual(library_paths(root), [root])
 
+    def test_shortcut_reports_only_known_steam_data(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "steamapps/compatdata/42").mkdir(parents=True)
+            with patch("size_viewer.storage.directory_size", return_value=123):
+                result = installed_size(42, root)
+            self.assertEqual(result, {"bytes": 123, "library": None, "incomplete": True})
+
     def test_reports_incomplete_cache_scan(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

@@ -20,10 +20,12 @@ def _values(path: Path, key: str) -> list[str]:
 
 def library_paths(steam_root: Path) -> list[Path]:
     paths = [steam_root]
+    resolved = {steam_root.resolve()}
     for value in _values(steam_root / "steamapps/libraryfolders.vdf", "path"):
         path = Path(value)
-        if path.is_absolute() and path not in paths:
+        if path.is_absolute() and path.resolve() not in resolved:
             paths.append(path)
+            resolved.add(path.resolve())
     return paths
 
 
@@ -32,7 +34,7 @@ def directory_size(path: Path) -> int | None:
         return None
     try:
         result = subprocess.run(
-            ["du", "-s", "-B1", "--", str(path)], capture_output=True,
+            ["du", "-s", "-B1", "-D", "--", str(path)], capture_output=True,
             text=True, timeout=120, check=True,
         )
         return int(result.stdout.split()[0])
@@ -44,25 +46,30 @@ def installed_size(app_id: int, steam_root: Path) -> dict | None:
     if not isinstance(app_id, int) or isinstance(app_id, bool) or not 0 < app_id < 2**32:
         return None
     libraries = library_paths(steam_root)
+    game_size = None
+    game_library = None
     for library in libraries:
         steamapps = library / "steamapps"
         names = _values(steamapps / f"appmanifest_{app_id}.acf", "installdir")
         if not names or Path(names[0]).name != names[0] or names[0] in {"", ".", ".."}:
             continue
-        game = steamapps / "common" / names[0]
-        game_size = directory_size(game)
-        if game_size is None:
-            continue
-        total = game_size
-        incomplete = False
-        for root in libraries:
-            for kind in ("compatdata", "shadercache"):
-                path = root / "steamapps" / kind / str(app_id)
-                if path.exists():
-                    size = directory_size(path)
-                    if size is None:
-                        incomplete = True
-                    else:
-                        total += size
-        return {"bytes": total, "library": str(library), "incomplete": incomplete}
-    return None
+        game_size = directory_size(steamapps / "common" / names[0])
+        if game_size is not None:
+            game_library = str(library)
+            break
+    total = game_size or 0
+    incomplete = game_size is None
+    found = game_size is not None
+    for root in libraries:
+        for kind in ("compatdata", "shadercache", "workshop/content"):
+            path = root / "steamapps" / kind / str(app_id)
+            if path.exists():
+                found = True
+                size = directory_size(path)
+                if size is None:
+                    incomplete = True
+                else:
+                    total += size
+    if not found or (game_size is None and total == 0):
+        return None
+    return {"bytes": total, "library": game_library, "incomplete": incomplete}
