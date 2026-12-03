@@ -137,7 +137,7 @@ function scan(): void {
         zIndex: "5", padding: "5px 7px 6px", borderTop: "2px solid #66c0f4",
         background: "linear-gradient(180deg, rgba(18, 35, 48, .94), rgba(18, 35, 48, .76))",
         boxShadow: "0 2px 6px rgba(0, 0, 0, .35)", color: "#fff",
-        display: "grid", gap: "4px", textShadow: "0 1px 2px #000",
+        display: "flex", flexWrap: "wrap", gap: "4px 8px", textShadow: "0 1px 2px #000",
         pointerEvents: "none", overflowWrap: "anywhere",
       });
       root.appendChild(badge);
@@ -145,15 +145,16 @@ function scan(): void {
     const content = JSON.stringify(lines);
     if (badge.dataset.content !== content) {
       badge.dataset.content = content;
-      badge.style.gridTemplateColumns = `repeat(${lines.length}, minmax(0, 1fr))`;
       badge.replaceChildren(...lines.map(({ label, value }) => {
         const item = doc.createElement("div");
+        Object.assign(item.style, { flex: "1 1 max-content", minWidth: "0", maxWidth: "100%" });
         const caption = doc.createElement("div");
         const amount = doc.createElement("div");
         Object.assign(caption.style, { fontSize: "9px", fontWeight: "500", lineHeight: "1.2", color: "#b8d4e5" });
-        Object.assign(amount.style, { fontSize: "12px", fontWeight: "700", lineHeight: "1.25", color: "#fff" });
+        Object.assign(amount.style, { fontSize: "12px", fontWeight: "700", lineHeight: "1.25", color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" });
         caption.textContent = label;
         amount.textContent = value;
+        amount.title = value;
         item.append(caption, amount);
         return item;
       }));
