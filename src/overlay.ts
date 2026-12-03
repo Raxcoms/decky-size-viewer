@@ -3,6 +3,7 @@ import { getEstimate, getInstalledSize, InstalledSize, Settings } from "./api";
 import { getLocale, subscribeLocale, t } from "./i18n";
 import { isLibraryGridRoute } from "./library";
 import { formatSize as formatBytes } from "./size";
+import { isInstalledLocally, SteamApp } from "./steam";
 
 const attribute = "data-size-viewer";
 const cache = new Map<number, { value: InstalledSize | null; time: number }>();
@@ -21,7 +22,7 @@ let assetClasses: Record<string, string> | undefined;
 
 function formatSize(bytes: number): string { return formatBytes(bytes, getLocale()); }
 
-function appForImage(image: Element): { appid: number; installed?: boolean; has_native_linux_binaries?: boolean } | undefined {
+function appForImage(image: Element): SteamApp | undefined {
   const key = Object.keys(image).find((item) => item.startsWith("__reactFiber"));
   let fiber = key ? (image as any)[key] : undefined;
   while (fiber) {
@@ -101,7 +102,7 @@ function scan(): void {
     let badge = root.querySelector<HTMLElement>(`[${attribute}]`);
     if (!app) { badge?.remove(); continue; }
     const lines: { label: string; value: string }[] = [];
-    if (app.installed) {
+    if (isInstalledLocally(app)) {
       if (settings.installed || settings.disk) requestSize(app.appid);
       const value = cache.get(app.appid)?.value;
       if (value && settings.installed) lines.push({ label: t(value.incomplete ? "overlayPartial" : "overlayInstalled"), value: formatSize(value.bytes) });
