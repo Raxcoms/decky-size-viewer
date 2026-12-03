@@ -1,0 +1,161 @@
+import { findClassModule, findSP } from "@decky/ui";
+import { getEstimate, getInstalledSize, InstalledSize, Settings } from "./api";
+
+const attribute = "data-size-viewer";
+const cache = new Map<number, { value: InstalledSize | null; time: number }>();
+const pending = new Set<number>();
+const estimates = new Map<string, { download: number; final: number } | null>();
+const estimatesPending = new Set<string>();
+const details = new Map<number, number | null>();
+const subscriptions = new Map<number, { unregister: () => void; timer: number }>();
+let settings: Settings;
+let timer: number | undefined;
+let poll: number | undefined;
+let observer: MutationObserver | undefined;
+let documentSeen: Document | undefined;
+let active = false;
+let assetClasses: Record<string, string> | undefined;
+
+function formatSize(bytes: number): string {
+  const units = ["B", "KiB", "MiB", "GiB", "TiB"];
+  let index = 0;
+  while (bytes >= 1024 && index < units.length - 1) { bytes /= 1024; index++; }
+  return `${bytes.toFixed(index ? 1 : 0)} ${units[index]}`;
+}
+
+function appForImage(image: Element): { appid: number; installed?: boolean; has_native_linux_binaries?: boolean } | undefined {
+  const key = Object.keys(image).find((item) => item.startsWith("__reactFiber"));
+  let fiber = key ? (image as any)[key] : undefined;
+  while (fiber) {
+    const app = fiber.memoizedProps?.app;
+    if (Number.isInteger(app?.appid) && app.appid > 0) return app;
+    fiber = fiber.return;
+  }
+  return undefined;
+}
+
+function requestDetails(id: number): void {
+  const apps = (window as any).SteamClient?.Apps;
+  if (details.has(id) || subscriptions.has(id) || !apps?.RegisterForAppDetails) return;
+  details.set(id, null);
+  try {
+    const subscription = apps.RegisterForAppDetails(id, (value: any) => {
+      const bytes = Number(value?.lDiskSpaceRequiredBytes);
+      if (Number.isFinite(bytes) && bytes > 0) details.set(id, bytes);
+      schedule();
+    });
+    if (subscription?.unregister) {
+      const timer = window.setTimeout(() => {
+        subscription.unregister();
+        subscriptions.delete(id);
+      }, 10000);
+      subscriptions.set(id, { unregister: () => subscription.unregister(), timer });
+    }
+  } catch (error) {
+    console.error("Size Viewer could not load app details", error);
+  }
+}
+
+function requestEstimate(id: number, platform: string): void {
+  const key = `${id}:${platform}`;
+  if (estimates.has(key) || estimatesPending.has(key)) return;
+  estimatesPending.add(key);
+  getEstimate(id, platform).then((value) => {
+    if (active) estimates.set(key, value);
+  }).catch((error) => console.error("Size Viewer estimate failed", error))
+    .finally(() => { estimatesPending.delete(key); if (active) schedule(); });
+}
+
+function requestSize(id: number): void {
+  const entry = cache.get(id);
+  if (pending.has(id) || (entry && Date.now() - entry.time < 300000)) return;
+  pending.add(id);
+  getInstalledSize(id).then((value) => {
+    if (active) cache.set(id, { value, time: Date.now() });
+  }).catch((error) => console.error("Size Viewer storage scan failed", error))
+    .finally(() => { pending.delete(id); if (active) schedule(); });
+}
+
+function scan(): void {
+  if (!active) return;
+  const steamWindow = findSP();
+  const doc = steamWindow?.document;
+  if (!doc) return;
+  if (doc !== documentSeen) {
+    observer?.disconnect();
+    documentSeen = doc;
+    observer = new MutationObserver(() => schedule());
+    observer.observe(doc.body || doc.documentElement, { childList: true, subtree: true });
+  }
+  assetClasses ||= findClassModule((module) => Boolean(module?.Container && module?.PortraitImage && module?.ShowDemoBanner && module?.DemoBanner)) as Record<string, string> | undefined;
+  for (const image of Array.from(doc.querySelectorAll("img"))) {
+    const root = image.parentElement;
+    const steamArtwork = image.matches("img[src*='/library_capsule.jpg'], img[src*='/library_600x900.jpg']");
+    if (!root || !(steamArtwork || (assetClasses?.Container && root.classList.contains(assetClasses.Container)))) continue;
+    const app = appForImage(image);
+    let badge = root.querySelector<HTMLElement>(`[${attribute}]`);
+    if (!app) { badge?.remove(); continue; }
+    const lines: string[] = [];
+    if (app.installed) {
+      if (settings.installed || settings.disk) requestSize(app.appid);
+      const value = cache.get(app.appid)?.value;
+      if (value && settings.installed) lines.push(`${value.incomplete ? "At least " : ""}${formatSize(value.bytes)}`);
+      if (value?.library && settings.disk) {
+        const library = value.library;
+        const folders = (window as any).installFolderStore?.AllInstallFolders || [];
+        const folder = folders.find((item: any) => item.strFolderPath?.replace(/\/$/, "") === library.replace(/\/$/, ""));
+        lines.push(folder?.strUserLabel || folder?.strDriveName || library);
+      }
+    } else if (app.appid < 0x80000000) {
+      if (settings.required) {
+        requestDetails(app.appid);
+        const value = details.get(app.appid);
+        if (value) lines.push(`Required ${formatSize(value)}`);
+      }
+      if (settings.download || settings.final) {
+        const platform = app.has_native_linux_binaries ? "linux" : "windows";
+        requestEstimate(app.appid, platform);
+        const estimate = estimates.get(`${app.appid}:${platform}`);
+        if (estimate && settings.download) lines.push(`Download ~${formatSize(estimate.download)}`);
+        if (estimate && settings.final) lines.push(`Final ~${formatSize(estimate.final)}`);
+      }
+    }
+    if (!lines.length) { badge?.remove(); continue; }
+    if (!badge) {
+      badge = doc.createElement("div");
+      badge.setAttribute(attribute, "");
+      Object.assign(badge.style, { position: "absolute", left: "0", bottom: "0", zIndex: "5", padding: "3px 5px", background: "rgba(0,0,0,.82)", color: "white", fontSize: "12px", lineHeight: "1.2", pointerEvents: "none", whiteSpace: "pre-line", maxWidth: "100%", overflowWrap: "anywhere" });
+      root.appendChild(badge);
+    }
+    const text = lines.join("\n");
+    if (badge.textContent !== text) badge.textContent = text;
+  }
+}
+
+function schedule(): void {
+  if (timer !== undefined || !active) return;
+  timer = window.setTimeout(() => { timer = undefined; scan(); }, 100);
+}
+
+export function updateSettings(value: Settings): void { settings = value; schedule(); }
+export function startOverlay(initial: Settings): () => void {
+  settings = initial;
+  active = true;
+  schedule();
+  poll = window.setInterval(schedule, 5000);
+  return () => {
+    active = false;
+    observer?.disconnect();
+    documentSeen?.querySelectorAll(`[${attribute}]`).forEach((badge) => badge.remove());
+    subscriptions.forEach((subscription) => { window.clearTimeout(subscription.timer); subscription.unregister(); });
+    subscriptions.clear();
+    details.clear();
+    cache.clear();
+    estimates.clear();
+    observer = undefined;
+    documentSeen = undefined;
+    if (timer !== undefined) window.clearTimeout(timer);
+    timer = undefined;
+    if (poll !== undefined) window.clearInterval(poll);
+  };
+}

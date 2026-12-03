@@ -1,0 +1,11 @@
+{
+  "name": "decky-size-viewer",
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@9.15.0",
+  "description": "Game storage information in the Steam library",
+  "scripts": { "build": "rollup -c", "check": "tsc --noEmit" },
+  "dependencies": { "@decky/api": "^1.1.3", "@decky/ui": "^4.16.4" },
+  "devDependencies": { "@decky/rollup": "^1.0.2", "@types/react": "^19.0.10", "rollup": "^4.34.8", "rollup-plugin-esbuild": "^6.2.1", "tslib": "^2.8.1", "typescript": "^5.7.3" },
+  "pnpm": { "peerDependencyRules": { "ignoreMissing": ["react", "react-dom"] } }
+}

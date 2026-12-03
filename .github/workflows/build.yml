@@ -1,0 +1,31 @@
+name: Build
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run check
+      - run: pnpm run build
+      - run: python3 -m unittest discover -s tests -v
+      - name: Package plugin
+        run: |
+          mkdir -p package/size-viewer
+          cp -r dist size_viewer main.py plugin.json package.json README.md package/size-viewer/
+          find package -type d -name __pycache__ -prune -exec rm -rf {} +
+          cd package && zip -qr ../size-viewer.zip size-viewer
+      - uses: actions/upload-artifact@v4
+        with:
+          name: size-viewer
+          path: size-viewer.zip

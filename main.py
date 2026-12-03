@@ -1,0 +1,55 @@
+import asyncio
+import json
+import os
+from pathlib import Path
+
+import decky
+
+from size_viewer.storage import installed_size
+from size_viewer.appinfo import AppInfo
+
+
+DEFAULTS = {"installed": True, "disk": True, "required": True, "download": True, "final": True}
+
+
+class Plugin:
+    def __init__(self):
+        self.settings = DEFAULTS.copy()
+        self.lock = asyncio.Lock()
+        self.scans = asyncio.Semaphore(2)
+        self.appinfo = AppInfo()
+        self.info_lock = asyncio.Lock()
+
+    async def _main(self):
+        path = Path(decky.DECKY_PLUGIN_SETTINGS_DIR) / "settings.json"
+        try:
+            saved = json.loads(path.read_text(encoding="utf-8"))
+            self.settings.update({key: saved[key] for key in DEFAULTS if isinstance(saved.get(key), bool)})
+        except (OSError, ValueError, AttributeError):
+            pass
+
+    async def get_settings(self):
+        return self.settings.copy()
+
+    async def set_setting(self, key: str, value: bool):
+        if key not in DEFAULTS or not isinstance(value, bool):
+            raise ValueError("Invalid setting")
+        async with self.lock:
+            settings = {**self.settings, key: value}
+            path = Path(decky.DECKY_PLUGIN_SETTINGS_DIR) / "settings.json"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            temporary = path.with_suffix(".tmp")
+            temporary.write_text(json.dumps(settings), encoding="utf-8")
+            os.replace(temporary, path)
+            self.settings = settings
+        return self.settings.copy()
+
+    async def get_installed_size(self, app_id: int):
+        async with self.scans:
+            root = Path.home() / ".local/share/Steam"
+            return await asyncio.to_thread(installed_size, app_id, root)
+
+    async def get_estimate(self, app_id: int, platform: str):
+        async with self.info_lock:
+            path = Path.home() / ".local/share/Steam/appcache/appinfo.vdf"
+            return await asyncio.to_thread(self.appinfo.get, path, app_id, platform)

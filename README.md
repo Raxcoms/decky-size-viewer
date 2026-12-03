@@ -1,2 +1,30 @@
-# decky-size-viewer
-Displays download size and required space over titles on the steam library
+# Size Viewer
+
+Show storage information on game covers in the Steam library with Decky Loader.
+
+## Cover information
+
+Open Size Viewer in the Decky panel to choose which information appears:
+
+- **Installed size** measures the game directory, Steam compatibility data, shader cache, and Workshop content. Measurements refresh after five minutes.
+- **Steam library location** shows the drive name when Steam provides one, or the library path.
+- **Required space** shows Steam's available pre-install requirement.
+- **Download estimate** and **Final size estimate** use the public depot metadata in Steam's local cache.
+
+Estimates use the public branch, English language depots, and the native Linux version when Steam reports one; otherwise they use Windows depots. Optional DLC, shared depots, language choices, Proton overrides, and stale or missing Steam metadata can change the actual sizes. Estimates may be unavailable for some games.
+
+For non-Steam shortcuts, Steam does not reliably identify the game's own installation directory. When Steam compatibility or shader data is available, Size Viewer shows that known portion as **At least**. It does not guess the shortcut's total or drive.
+
+## Build
+
+Use Node.js 22 or later, pnpm 9, and Python 3.10 or later:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run check
+pnpm run build
+python3 -m unittest discover -s tests -v
+```
+
+CI creates a plugin ZIP containing the built frontend and Python backend. Install the ZIP through Decky Loader's developer settings.
+
