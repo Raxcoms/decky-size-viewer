@@ -15,7 +15,7 @@ from size_viewer.storage import installed_size
 from size_viewer.appinfo import AppInfo
 
 
-DEFAULTS = {"installed": True, "disk": True, "required": True, "download": True, "final": True}
+DEFAULTS = {"installed": True, "disk": True, "required": True, "download": True}
 
 
 class Plugin:

@@ -11,7 +11,7 @@ Open Size Viewer in the Decky panel to choose which information appears:
 - **Installed size** measures the game directory, Steam compatibility data, shader cache, and Workshop content. Measurements refresh after five minutes.
 - **Steam library location** shows the drive name when Steam provides one, or the library path.
 - **Required space** shows Steam's available pre-install requirement.
-- **Download estimate** and **Final size estimate** use the public depot metadata in Steam's local cache.
+- **Download estimate** uses the public depot metadata in Steam's local cache.
 
 Estimates use the public branch, English language depots, and the native Linux version when Steam reports one; otherwise they use Windows depots. Optional DLC, shared depots, language choices, Proton overrides, and stale or missing Steam metadata can change the actual sizes. Estimates may be unavailable for some games.
 

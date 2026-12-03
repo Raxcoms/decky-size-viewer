@@ -6,12 +6,10 @@ const english = {
   requiredSpace: "Required space",
   requiredDescription: "Show Steam's estimate for uninstalled games",
   downloadEstimate: "Download estimate",
-  finalEstimate: "Final size estimate",
   depotDescription: "Based on cached public depot data",
   atLeast: "At least {size}",
   required: "Required {size}",
   download: "Download ~{size}",
-  final: "Final ~{size}",
 } as const;
 
 type TranslationKey = keyof typeof english;
@@ -25,12 +23,10 @@ const brazilian: Translations = {
   requiredSpace: "Espaço necessário",
   requiredDescription: "Mostra a estimativa da Steam para jogos não instalados",
   downloadEstimate: "Estimativa de download",
-  finalEstimate: "Estimativa do tamanho final",
   depotDescription: "Baseada nos dados públicos de depots em cache",
   atLeast: "Pelo menos {size}",
   required: "Necessário {size}",
   download: "Download ~{size}",
-  final: "Final ~{size}",
 };
 
 const portuguese: Translations = {
@@ -41,12 +37,10 @@ const portuguese: Translations = {
   requiredSpace: "Espaço necessário",
   requiredDescription: "Mostra a estimativa da Steam para jogos não instalados",
   downloadEstimate: "Estimativa de transferência",
-  finalEstimate: "Estimativa do tamanho final",
   depotDescription: "Baseada nos dados públicos de depots em cache",
   atLeast: "Pelo menos {size}",
   required: "Necessário {size}",
   download: "Transferência ~{size}",
-  final: "Final ~{size}",
 };
 
 type Locale = "en" | "pt-BR" | "pt-PT";

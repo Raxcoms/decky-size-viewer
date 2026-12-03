@@ -28,8 +28,8 @@ class AppInfoTests(unittest.TestCase):
             path = Path(temp) / "appinfo.vdf"
             cache_file(path)
             cache = AppInfo()
-            self.assertEqual(cache.get(path, 42, "windows"), {"download": 500, "final": 1000})
-            self.assertEqual(cache.get(path, 42, "linux"), {"download": 700, "final": 2000})
+            self.assertEqual(cache.get(path, 42, "windows"), {"download": 500})
+            self.assertEqual(cache.get(path, 42, "linux"), {"download": 700})
             self.assertIsNone(cache.get(path, 43, "linux"))
 
     def test_bad_or_missing_cache_is_unavailable(self):

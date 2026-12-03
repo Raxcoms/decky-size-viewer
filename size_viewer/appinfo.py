@@ -19,7 +19,7 @@ class AppInfo:
                 self._apps = self._read(path.read_bytes())
                 self._stamp = stamp
             depots = self._apps.get(app_id, {}).get("depots", {})
-            download = final = 0
+            download = 0
             count = 0
             for key, depot in depots.items():
                 if not key.isdecimal() or not isinstance(depot, dict):
@@ -36,14 +36,12 @@ class AppInfo:
                 manifest = depot.get("manifests", {}).get("public", {})
                 if not isinstance(manifest, dict):
                     continue
-                size = int(manifest.get("size", 0))
                 compressed = int(manifest.get("download", 0))
-                if size <= 0 or compressed <= 0:
+                if compressed <= 0:
                     continue
-                final += size
                 download += compressed
                 count += 1
-            return {"download": download, "final": final} if count else None
+            return {"download": download} if count else None
         except (OSError, ValueError, TypeError, AttributeError, struct.error, IndexError, KeyError, RecursionError):
             return None
 

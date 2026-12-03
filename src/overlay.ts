@@ -5,7 +5,7 @@ import { getLocale, subscribeLocale, t } from "./i18n";
 const attribute = "data-size-viewer";
 const cache = new Map<number, { value: InstalledSize | null; time: number }>();
 const pending = new Set<number>();
-const estimates = new Map<string, { value: { download: number; final: number } | null; time: number }>();
+const estimates = new Map<string, { value: { download: number } | null; time: number }>();
 const estimatesPending = new Set<string>();
 const details = new Map<number, number | null>();
 const subscriptions = new Map<number, { unregister: () => void; timer: number }>();
@@ -115,19 +115,25 @@ function scan(): void {
         const value = details.get(app.appid);
         if (value) lines.push(t("required", { size: formatSize(value) }));
       }
-      if (settings.download || settings.final) {
+      if (settings.download) {
         const platform = app.has_native_linux_binaries ? "linux" : "windows";
         requestEstimate(app.appid, platform);
         const estimate = estimates.get(`${app.appid}:${platform}`)?.value;
         if (estimate && settings.download) lines.push(t("download", { size: formatSize(estimate.download) }));
-        if (estimate && settings.final) lines.push(t("final", { size: formatSize(estimate.final) }));
       }
     }
     if (!lines.length) { badge?.remove(); continue; }
     if (!badge) {
       badge = doc.createElement("div");
       badge.setAttribute(attribute, "");
-      Object.assign(badge.style, { position: "absolute", left: "0", bottom: "0", zIndex: "5", padding: "3px 5px", background: "rgba(0,0,0,.82)", color: "white", fontSize: "12px", lineHeight: "1.2", pointerEvents: "none", whiteSpace: "pre-line", maxWidth: "100%", overflowWrap: "anywhere" });
+      Object.assign(badge.style, {
+        position: "absolute", top: "0", left: "0", width: "100%", boxSizing: "border-box",
+        zIndex: "5", padding: "5px 7px 6px", borderTop: "2px solid #66c0f4",
+        background: "linear-gradient(180deg, rgba(18, 35, 48, .94), rgba(18, 35, 48, .76))",
+        boxShadow: "0 2px 6px rgba(0, 0, 0, .35)", color: "#fff",
+        fontSize: "12px", fontWeight: "600", lineHeight: "1.3", textShadow: "0 1px 2px #000",
+        pointerEvents: "none", whiteSpace: "pre-line", overflowWrap: "anywhere",
+      });
       root.appendChild(badge);
     }
     const text = lines.join("\n");

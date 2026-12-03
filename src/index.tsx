@@ -17,7 +17,6 @@ function Content() {
     <PanelSectionRow><ToggleField label={t("libraryLocation")} checked={settings.disk} onChange={(value) => change("disk", value)} /></PanelSectionRow>
     <PanelSectionRow><ToggleField label={t("requiredSpace")} description={t("requiredDescription")} checked={settings.required} onChange={(value) => change("required", value)} /></PanelSectionRow>
     <PanelSectionRow><ToggleField label={t("downloadEstimate")} description={t("depotDescription")} checked={settings.download} onChange={(value) => change("download", value)} /></PanelSectionRow>
-    <PanelSectionRow><ToggleField label={t("finalEstimate")} description={t("depotDescription")} checked={settings.final} onChange={(value) => change("final", value)} /></PanelSectionRow>
   </PanelSection>;
 }
 
