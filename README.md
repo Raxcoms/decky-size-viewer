@@ -4,6 +4,8 @@ Show storage information on game covers in the Steam library with Decky Loader.
 
 ## Cover information
 
+Size Viewer follows the Steam interface language. English, Brazilian Portuguese, and European Portuguese are available; other languages fall back to English.
+
 Open Size Viewer in the Decky panel to choose which information appears:
 
 - **Installed size** measures the game directory, Steam compatibility data, shader cache, and Workshop content. Measurements refresh after five minutes.
@@ -24,6 +26,7 @@ pnpm install --frozen-lockfile
 pnpm run check
 pnpm run build
 python3 -m unittest discover -s tests -v
+node --experimental-strip-types --test tests/*.test.mts
 ```
 
 GitHub Actions creates a `size-viewer-<version>-ci.zip` plugin artifact for each build. The installed version includes the commit revision. Download the artifact from the workflow run and install the ZIP through Decky Loader's developer settings.

@@ -24,6 +24,7 @@ jobs:
       - run: pnpm run check
       - run: pnpm run build
       - run: python3 -m unittest discover -s tests -v
+      - run: node --experimental-strip-types --test tests/*.test.mts
       - name: Package plugin
         run: |
           mkdir -p package/size-viewer

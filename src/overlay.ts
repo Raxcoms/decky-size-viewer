@@ -1,5 +1,6 @@
 import { findClassModule, findSP } from "@decky/ui";
 import { getEstimate, getInstalledSize, InstalledSize, Settings } from "./api";
+import { getLocale, subscribeLocale, t } from "./i18n";
 
 const attribute = "data-size-viewer";
 const cache = new Map<number, { value: InstalledSize | null; time: number }>();
@@ -20,7 +21,7 @@ function formatSize(bytes: number): string {
   const units = ["B", "KiB", "MiB", "GiB", "TiB"];
   let index = 0;
   while (bytes >= 1024 && index < units.length - 1) { bytes /= 1024; index++; }
-  return `${bytes.toFixed(index ? 1 : 0)} ${units[index]}`;
+  return `${new Intl.NumberFormat(getLocale(), { minimumFractionDigits: index ? 1 : 0, maximumFractionDigits: index ? 1 : 0 }).format(bytes)} ${units[index]}`;
 }
 
 function appForImage(image: Element): { appid: number; installed?: boolean; has_native_linux_binaries?: boolean } | undefined {
@@ -101,7 +102,7 @@ function scan(): void {
     if (app.installed) {
       if (settings.installed || settings.disk) requestSize(app.appid);
       const value = cache.get(app.appid)?.value;
-      if (value && settings.installed) lines.push(`${value.incomplete ? "At least " : ""}${formatSize(value.bytes)}`);
+      if (value && settings.installed) lines.push(value.incomplete ? t("atLeast", { size: formatSize(value.bytes) }) : formatSize(value.bytes));
       if (value?.library && settings.disk) {
         const library = value.library;
         const folders = (window as any).installFolderStore?.AllInstallFolders || [];
@@ -112,14 +113,14 @@ function scan(): void {
       if (settings.required) {
         requestDetails(app.appid);
         const value = details.get(app.appid);
-        if (value) lines.push(`Required ${formatSize(value)}`);
+        if (value) lines.push(t("required", { size: formatSize(value) }));
       }
       if (settings.download || settings.final) {
         const platform = app.has_native_linux_binaries ? "linux" : "windows";
         requestEstimate(app.appid, platform);
         const estimate = estimates.get(`${app.appid}:${platform}`)?.value;
-        if (estimate && settings.download) lines.push(`Download ~${formatSize(estimate.download)}`);
-        if (estimate && settings.final) lines.push(`Final ~${formatSize(estimate.final)}`);
+        if (estimate && settings.download) lines.push(t("download", { size: formatSize(estimate.download) }));
+        if (estimate && settings.final) lines.push(t("final", { size: formatSize(estimate.final) }));
       }
     }
     if (!lines.length) { badge?.remove(); continue; }
@@ -143,10 +144,12 @@ export function updateSettings(value: Settings): void { settings = value; schedu
 export function startOverlay(initial: Settings): () => void {
   settings = initial;
   active = true;
+  const unsubscribeLocale = subscribeLocale(schedule);
   schedule();
   poll = window.setInterval(schedule, 5000);
   return () => {
     active = false;
+    unsubscribeLocale();
     observer?.disconnect();
     documentSeen?.querySelectorAll(`[${attribute}]`).forEach((badge) => badge.remove());
     subscriptions.forEach((subscription) => { window.clearTimeout(subscription.timer); subscription.unregister(); });

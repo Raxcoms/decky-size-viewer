@@ -1,0 +1,97 @@
+const english = {
+  coverInformation: "Cover information",
+  installedSize: "Installed size",
+  installedDescription: "Includes Steam compatibility data, shader cache, and Workshop content",
+  libraryLocation: "Steam library location",
+  requiredSpace: "Required space",
+  requiredDescription: "Show Steam's estimate for uninstalled games",
+  downloadEstimate: "Download estimate",
+  finalEstimate: "Final size estimate",
+  depotDescription: "Based on cached public depot data",
+  atLeast: "At least {size}",
+  required: "Required {size}",
+  download: "Download ~{size}",
+  final: "Final ~{size}",
+} as const;
+
+type TranslationKey = keyof typeof english;
+type Translations = Record<TranslationKey, string>;
+
+const brazilian: Translations = {
+  coverInformation: "Informações nas capas",
+  installedSize: "Tamanho instalado",
+  installedDescription: "Inclui dados de compatibilidade da Steam, cache de shaders e conteúdo da Oficina",
+  libraryLocation: "Local da biblioteca Steam",
+  requiredSpace: "Espaço necessário",
+  requiredDescription: "Mostra a estimativa da Steam para jogos não instalados",
+  downloadEstimate: "Estimativa de download",
+  finalEstimate: "Estimativa do tamanho final",
+  depotDescription: "Baseada nos dados públicos de depots em cache",
+  atLeast: "Pelo menos {size}",
+  required: "Necessário {size}",
+  download: "Download ~{size}",
+  final: "Final ~{size}",
+};
+
+const portuguese: Translations = {
+  coverInformation: "Informações nas capas",
+  installedSize: "Tamanho instalado",
+  installedDescription: "Inclui dados de compatibilidade da Steam, cache de shaders e conteúdo da Oficina",
+  libraryLocation: "Local da biblioteca Steam",
+  requiredSpace: "Espaço necessário",
+  requiredDescription: "Mostra a estimativa da Steam para jogos não instalados",
+  downloadEstimate: "Estimativa de transferência",
+  finalEstimate: "Estimativa do tamanho final",
+  depotDescription: "Baseada nos dados públicos de depots em cache",
+  atLeast: "Pelo menos {size}",
+  required: "Necessário {size}",
+  download: "Transferência ~{size}",
+  final: "Final ~{size}",
+};
+
+type Locale = "en" | "pt-BR" | "pt-PT";
+const translations: Record<Locale, Translations> = { en: english, "pt-BR": brazilian, "pt-PT": portuguese };
+
+export function resolveLocale(language: string): Locale {
+  const value = language.trim().toLowerCase().replace(/_/g, "-");
+  if (value === "brazilian" || value === "pt-br") return "pt-BR";
+  if (value === "portuguese" || value === "pt" || value.startsWith("pt-")) return "pt-PT";
+  return "en";
+}
+
+let currentLocale: Locale = "en";
+const listeners = new Set<() => void>();
+
+export function getLocale(): Locale { return currentLocale; }
+
+export function subscribeLocale(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
+export function t(key: TranslationKey, values: Record<string, string> = {}): string {
+  return translations[currentLocale][key].replace(/\{(\w+)\}/g, (_, name: string) => values[name] ?? `{${name}}`);
+}
+
+function setLocale(language: string): void {
+  const next = resolveLocale(language);
+  if (next === currentLocale) return;
+  currentLocale = next;
+  listeners.forEach((listener) => listener());
+}
+
+export function startLocale(): () => void {
+  let active = true;
+  setLocale(navigator.language || "en");
+  const refresh = async () => {
+    try {
+      const language = await (window as any).SteamClient?.Settings?.GetCurrentLanguage?.();
+      if (active && typeof language === "string" && language) setLocale(language);
+    } catch (error) {
+      console.error("Size Viewer could not read Steam language", error);
+    }
+  };
+  void refresh();
+  const timer = window.setInterval(() => void refresh(), 30000);
+  return () => { active = false; window.clearInterval(timer); };
+}
