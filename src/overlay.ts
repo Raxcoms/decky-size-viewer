@@ -134,10 +134,10 @@ function scan(): void {
       badge.setAttribute(attribute, "");
       Object.assign(badge.style, {
         position: "absolute", top: "0", left: "0", width: "100%", boxSizing: "border-box",
-        zIndex: "5", padding: "5px 7px 6px", borderTop: "2px solid #66c0f4",
+        zIndex: "5", padding: "5px 6px 6px", borderTop: "2px solid #66c0f4",
         background: "linear-gradient(180deg, rgba(18, 35, 48, .94), rgba(18, 35, 48, .76))",
         boxShadow: "0 2px 6px rgba(0, 0, 0, .35)", color: "#fff",
-        display: "flex", flexWrap: "wrap", gap: "4px 8px", textShadow: "0 1px 2px #000",
+        display: "flex", flexWrap: "wrap", gap: "4px 5px", textShadow: "0 1px 2px #000",
         pointerEvents: "none", overflowWrap: "anywhere",
       });
       root.appendChild(badge);
@@ -151,7 +151,7 @@ function scan(): void {
         const caption = doc.createElement("div");
         const amount = doc.createElement("div");
         Object.assign(caption.style, { fontSize: "9px", fontWeight: "500", lineHeight: "1.2", color: "#b8d4e5" });
-        Object.assign(amount.style, { fontSize: "12px", fontWeight: "700", lineHeight: "1.25", color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" });
+        Object.assign(amount.style, { fontSize: "11px", fontWeight: "700", lineHeight: "1.25", color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" });
         caption.textContent = label;
         amount.textContent = value;
         amount.title = value;
