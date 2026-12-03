@@ -1,6 +1,7 @@
 import { findClassModule, findSP } from "@decky/ui";
 import { getEstimate, getInstalledSize, InstalledSize, Settings } from "./api";
 import { getLocale, subscribeLocale, t } from "./i18n";
+import { isLibraryGridRoute } from "./library";
 
 const attribute = "data-size-viewer";
 const cache = new Map<number, { value: InstalledSize | null; time: number }>();
@@ -90,8 +91,13 @@ function scan(): void {
     observer = new MutationObserver(() => schedule());
     observer.observe(doc.body || doc.documentElement, { childList: true, subtree: true });
   }
+  const inLibrary = isLibraryGridRoute(window.location.pathname);
+  for (const badge of Array.from(doc.querySelectorAll(`[${attribute}]`))) {
+    if (!inLibrary || !badge.closest("._TabContentsScroll")) badge.remove();
+  }
+  if (!inLibrary) return;
   assetClasses ||= findClassModule((module) => Boolean(module?.Container && module?.PortraitImage && module?.ShowDemoBanner && module?.DemoBanner)) as Record<string, string> | undefined;
-  for (const image of Array.from(doc.querySelectorAll("img"))) {
+  for (const image of Array.from(doc.querySelectorAll("._TabContentsScroll img"))) {
     const root = image.parentElement;
     const steamArtwork = image.matches("img[src*='/library_capsule.jpg'], img[src*='/library_600x900.jpg']");
     if (!root || !(steamArtwork || (assetClasses?.Container && root.classList.contains(assetClasses.Container)))) continue;
