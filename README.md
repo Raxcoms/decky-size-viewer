@@ -26,5 +26,5 @@ pnpm run build
 python3 -m unittest discover -s tests -v
 ```
 
-CI creates a plugin ZIP containing the built frontend and Python backend. Install the ZIP through Decky Loader's developer settings.
+GitHub Actions creates a `size-viewer-<version>-ci.zip` plugin artifact for each build. The installed version includes the commit revision. Download the artifact from the workflow run and install the ZIP through Decky Loader's developer settings.
 

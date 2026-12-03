@@ -13,8 +13,13 @@ jobs:
           version: 9.15.0
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
+      - name: Select build version
+        id: version
+        run: |
+          echo "version=$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
+          echo "revision=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
       - run: pnpm install --frozen-lockfile
       - run: pnpm run check
       - run: pnpm run build
@@ -24,8 +29,12 @@ jobs:
           mkdir -p package/size-viewer
           cp -r dist size_viewer main.py plugin.json package.json README.md package/size-viewer/
           find package -type d -name __pycache__ -prune -exec rm -rf {} +
-          cd package && zip -qr ../size-viewer.zip size-viewer
+          node -e 'const fs = require("fs"); const p = "package/size-viewer/package.json"; const data = JSON.parse(fs.readFileSync(p)); data.version += "+${{ steps.version.outputs.revision }}"; fs.writeFileSync(p, JSON.stringify(data, null, 2) + "\n");'
+          cd package
+          zip -qr "../size-viewer-${{ steps.version.outputs.version }}-ci.zip" size-viewer
+          unzip -tq "../size-viewer-${{ steps.version.outputs.version }}-ci.zip"
       - uses: actions/upload-artifact@v4
         with:
-          name: size-viewer
-          path: size-viewer.zip
+          name: size-viewer-${{ steps.version.outputs.version }}-ci
+          path: size-viewer-${{ steps.version.outputs.version }}-ci.zip
+          if-no-files-found: error

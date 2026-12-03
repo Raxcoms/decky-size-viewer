@@ -1,9 +1,15 @@
 import asyncio
 import json
 import os
+import sys
 from pathlib import Path
 
 import decky
+
+# Decky loads this file directly, so add the plugin directory for imports.
+plugin_dir = str(Path(__file__).resolve().parent)
+if plugin_dir not in sys.path:
+    sys.path.insert(0, plugin_dir)
 
 from size_viewer.storage import installed_size
 from size_viewer.appinfo import AppInfo

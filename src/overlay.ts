@@ -4,7 +4,7 @@ import { getEstimate, getInstalledSize, InstalledSize, Settings } from "./api";
 const attribute = "data-size-viewer";
 const cache = new Map<number, { value: InstalledSize | null; time: number }>();
 const pending = new Set<number>();
-const estimates = new Map<string, { download: number; final: number } | null>();
+const estimates = new Map<string, { value: { download: number; final: number } | null; time: number }>();
 const estimatesPending = new Set<string>();
 const details = new Map<number, number | null>();
 const subscriptions = new Map<number, { unregister: () => void; timer: number }>();
@@ -40,6 +40,7 @@ function requestDetails(id: number): void {
   details.set(id, null);
   try {
     const subscription = apps.RegisterForAppDetails(id, (value: any) => {
+      if (!active) return;
       const bytes = Number(value?.lDiskSpaceRequiredBytes);
       if (Number.isFinite(bytes) && bytes > 0) details.set(id, bytes);
       schedule();
@@ -58,10 +59,11 @@ function requestDetails(id: number): void {
 
 function requestEstimate(id: number, platform: string): void {
   const key = `${id}:${platform}`;
-  if (estimates.has(key) || estimatesPending.has(key)) return;
+  const cached = estimates.get(key);
+  if (estimatesPending.has(key) || (cached && Date.now() - cached.time < 300000)) return;
   estimatesPending.add(key);
   getEstimate(id, platform).then((value) => {
-    if (active) estimates.set(key, value);
+    if (active) estimates.set(key, { value, time: Date.now() });
   }).catch((error) => console.error("Size Viewer estimate failed", error))
     .finally(() => { estimatesPending.delete(key); if (active) schedule(); });
 }
@@ -115,7 +117,7 @@ function scan(): void {
       if (settings.download || settings.final) {
         const platform = app.has_native_linux_binaries ? "linux" : "windows";
         requestEstimate(app.appid, platform);
-        const estimate = estimates.get(`${app.appid}:${platform}`);
+        const estimate = estimates.get(`${app.appid}:${platform}`)?.value;
         if (estimate && settings.download) lines.push(`Download ~${formatSize(estimate.download)}`);
         if (estimate && settings.final) lines.push(`Final ~${formatSize(estimate.final)}`);
       }
