@@ -2,6 +2,7 @@ import { findClassModule, findSP } from "@decky/ui";
 import { getEstimate, getInstalledSize, InstalledSize, Settings } from "./api";
 import { getLocale, subscribeLocale, t } from "./i18n";
 import { isLibraryGridRoute } from "./library";
+import { formatSize as formatBytes } from "./size";
 
 const attribute = "data-size-viewer";
 const cache = new Map<number, { value: InstalledSize | null; time: number }>();
@@ -18,12 +19,7 @@ let documentSeen: Document | undefined;
 let active = false;
 let assetClasses: Record<string, string> | undefined;
 
-function formatSize(bytes: number): string {
-  const units = ["B", "KiB", "MiB", "GiB", "TiB"];
-  let index = 0;
-  while (bytes >= 1024 && index < units.length - 1) { bytes /= 1024; index++; }
-  return `${new Intl.NumberFormat(getLocale(), { minimumFractionDigits: index ? 1 : 0, maximumFractionDigits: index ? 1 : 0 }).format(bytes)} ${units[index]}`;
-}
+function formatSize(bytes: number): string { return formatBytes(bytes, getLocale()); }
 
 function appForImage(image: Element): { appid: number; installed?: boolean; has_native_linux_binaries?: boolean } | undefined {
   const key = Object.keys(image).find((item) => item.startsWith("__reactFiber"));
