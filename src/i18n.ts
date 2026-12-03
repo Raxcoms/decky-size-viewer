@@ -1,5 +1,10 @@
 const english = {
   coverInformation: "Cover information",
+  overlayInstalled: "Installed",
+  overlayPartial: "At least",
+  overlayDrive: "Drive",
+  overlayRequired: "Required",
+  overlayDownload: "Download",
   installedSize: "Installed size",
   installedDescription: "Includes Steam compatibility data, shader cache, and Workshop content",
   libraryLocation: "Steam library location",
@@ -17,6 +22,11 @@ type Translations = Record<TranslationKey, string>;
 
 const brazilian: Translations = {
   coverInformation: "Informações nas capas",
+  overlayInstalled: "Instalado",
+  overlayPartial: "Pelo menos",
+  overlayDrive: "Disco",
+  overlayRequired: "Necessário",
+  overlayDownload: "Download",
   installedSize: "Tamanho instalado",
   installedDescription: "Inclui dados de compatibilidade da Steam, cache de shaders e conteúdo da Oficina",
   libraryLocation: "Local da biblioteca Steam",
@@ -31,6 +41,11 @@ const brazilian: Translations = {
 
 const portuguese: Translations = {
   coverInformation: "Informações nas capas",
+  overlayInstalled: "Instalado",
+  overlayPartial: "Pelo menos",
+  overlayDrive: "Disco",
+  overlayRequired: "Necessário",
+  overlayDownload: "Transferência",
   installedSize: "Tamanho instalado",
   installedDescription: "Inclui dados de compatibilidade da Steam, cache de shaders e conteúdo da Oficina",
   libraryLocation: "Local da biblioteca Steam",

@@ -104,28 +104,28 @@ function scan(): void {
     const app = appForImage(image);
     let badge = root.querySelector<HTMLElement>(`[${attribute}]`);
     if (!app) { badge?.remove(); continue; }
-    const lines: string[] = [];
+    const lines: { label: string; value: string }[] = [];
     if (app.installed) {
       if (settings.installed || settings.disk) requestSize(app.appid);
       const value = cache.get(app.appid)?.value;
-      if (value && settings.installed) lines.push(value.incomplete ? t("atLeast", { size: formatSize(value.bytes) }) : formatSize(value.bytes));
+      if (value && settings.installed) lines.push({ label: t(value.incomplete ? "overlayPartial" : "overlayInstalled"), value: formatSize(value.bytes) });
       if (value?.library && settings.disk) {
         const library = value.library;
         const folders = (window as any).installFolderStore?.AllInstallFolders || [];
         const folder = folders.find((item: any) => item.strFolderPath?.replace(/\/$/, "") === library.replace(/\/$/, ""));
-        lines.push(folder?.strUserLabel || folder?.strDriveName || library);
+        lines.push({ label: t("overlayDrive"), value: folder?.strUserLabel || folder?.strDriveName || library });
       }
     } else if (app.appid < 0x80000000) {
       if (settings.required) {
         requestDetails(app.appid);
         const value = details.get(app.appid);
-        if (value) lines.push(t("required", { size: formatSize(value) }));
+        if (value) lines.push({ label: t("overlayRequired"), value: formatSize(value) });
       }
       if (settings.download) {
         const platform = app.has_native_linux_binaries ? "linux" : "windows";
         requestEstimate(app.appid, platform);
         const estimate = estimates.get(`${app.appid}:${platform}`)?.value;
-        if (estimate && settings.download) lines.push(t("download", { size: formatSize(estimate.download) }));
+        if (estimate) lines.push({ label: t("overlayDownload"), value: `~${formatSize(estimate.download)}` });
       }
     }
     if (!lines.length) { badge?.remove(); continue; }
@@ -137,13 +137,27 @@ function scan(): void {
         zIndex: "5", padding: "5px 7px 6px", borderTop: "2px solid #66c0f4",
         background: "linear-gradient(180deg, rgba(18, 35, 48, .94), rgba(18, 35, 48, .76))",
         boxShadow: "0 2px 6px rgba(0, 0, 0, .35)", color: "#fff",
-        fontSize: "12px", fontWeight: "600", lineHeight: "1.3", textShadow: "0 1px 2px #000",
-        pointerEvents: "none", whiteSpace: "pre-line", overflowWrap: "anywhere",
+        display: "grid", gap: "4px", textShadow: "0 1px 2px #000",
+        pointerEvents: "none", overflowWrap: "anywhere",
       });
       root.appendChild(badge);
     }
-    const text = lines.join("\n");
-    if (badge.textContent !== text) badge.textContent = text;
+    const content = JSON.stringify(lines);
+    if (badge.dataset.content !== content) {
+      badge.dataset.content = content;
+      badge.style.gridTemplateColumns = `repeat(${lines.length}, minmax(0, 1fr))`;
+      badge.replaceChildren(...lines.map(({ label, value }) => {
+        const item = doc.createElement("div");
+        const caption = doc.createElement("div");
+        const amount = doc.createElement("div");
+        Object.assign(caption.style, { fontSize: "9px", fontWeight: "500", lineHeight: "1.2", color: "#b8d4e5" });
+        Object.assign(amount.style, { fontSize: "12px", fontWeight: "700", lineHeight: "1.25", color: "#fff" });
+        caption.textContent = label;
+        amount.textContent = value;
+        item.append(caption, amount);
+        return item;
+      }));
+    }
   }
 }
 
