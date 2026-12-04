@@ -359,7 +359,7 @@ export function startOverlay(initial: Settings, onFailure: (error: unknown) => v
     if (!active) return;
     active = false;
     generation++;
-    sizeQueue.clear();
+    cleanup(() => sizeQueue.clear());
     pending.clear();
     estimatesPending.clear();
     refreshingSpace = false;
@@ -367,10 +367,10 @@ export function startOverlay(initial: Settings, onFailure: (error: unknown) => v
     cleanup(unsubscribeLocale);
     if (libraryPatch) cleanup(() => routerHook.removePatch("/library", libraryPatch!));
     if (searchPatch) cleanup(() => routerHook.removePatch("/search", searchPatch!));
-    cacheWriter.stop();
-    observer?.disconnect();
-    documentSeen?.removeEventListener("scroll", schedule, true);
-    resizeObserver?.disconnect();
+    cleanup(() => cacheWriter.stop());
+    cleanup(() => observer?.disconnect());
+    cleanup(() => documentSeen?.removeEventListener("scroll", schedule, true));
+    cleanup(() => resizeObserver?.disconnect());
     resizeObserver = undefined;
     observedCovers.clear();
     cleanup(() => { documentSeen?.querySelectorAll(`[${attribute}]`).forEach((badge) => badge.remove()); });
@@ -391,7 +391,7 @@ export function startOverlay(initial: Settings, onFailure: (error: unknown) => v
     lastPath = "";
     failOverlay = undefined;
   };
-  failOverlay = (error) => { stop(); onFailure(error); };
+  failOverlay = (error) => { try { stop(); } finally { onFailure(error); } };
   try {
     cacheWriter.start();
     unsubscribeLocale = subscribeLocale(schedule);
