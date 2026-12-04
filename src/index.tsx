@@ -54,16 +54,18 @@ function ColorButton({ onClick, children }: { onClick: (event: MouseEvent, navig
   return <Navigation navRef={navigation} flow-children="column"><ButtonItem layout="below" onClick={(event) => onClick(event, navigation.current)}>{children}</ButtonItem></Navigation>;
 }
 
+let panelSettings: Settings = defaults;
+
 function Content() {
   useSyncExternalStore(subscribeLocale, getLocale);
-  const [settings, setSettings] = useState<Settings>(defaults);
+  const [settings, setSettings] = useState<Settings>(() => panelSettings);
   const navigation = useRef<NavigationHandle>(null);
   const advanced = settings.advanced_colors[settings.style] ?? false;
-  useEffect(() => { void getSettings().then(setSettings).catch(console.error); }, []);
+  useEffect(() => { void getSettings().then((value) => { panelSettings = value; setSettings(value); }).catch(console.error); }, []);
   const change = (key: "installed" | "disk" | "required" | "download" | "style" | "portrait_position" | "landscape_position" | "accent_installed_mode" | "accent_uninstalled_mode" | "accent_thickness", value: boolean | number | OverlayStyle | Placement | AccentMode) => {
-    void setSetting(key, value).then((next) => { setSettings(next); updateSettings(next); }).catch(console.error);
+    void setSetting(key, value).then(apply).catch(console.error);
   };
-  const apply = (next: Settings) => { setSettings(next); updateSettings(next); };
+  const apply = (next: Settings) => { panelSettings = next; setSettings(next); updateSettings(next); };
   const chooseColor = (role: ColorRole, event: MouseEvent, scope: NavigationHandle | null) => {
     const style = settings.style;
     const [h, saturation, lightness, alpha] = colorParts(colorsFor(style, settings.style_colors)[role]);
@@ -154,6 +156,6 @@ function Content() {
 export default definePlugin(() => {
   const stopLocale = startLocale();
   const stop = startOverlay(defaults);
-  void getSettings().then(updateSettings).catch(console.error);
+  void getSettings().then((value) => { panelSettings = value; updateSettings(value); }).catch(console.error);
   return { name: "Size Viewer", titleView: <div className={staticClasses.Title}>Size Viewer</div>, content: <Content />, icon: <svg width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="1" fill="none" stroke="currentColor" strokeWidth="2" /><rect x="7" y="7" width="10" height="10" fill="currentColor" /></svg>, onDismount: () => { stop(); stopLocale(); } };
 });
