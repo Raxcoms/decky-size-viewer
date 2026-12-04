@@ -82,7 +82,7 @@ export function startLibrarySorting(): () => void {
       return folder?.strUserLabel || folder?.strDriveName || path;
     }
     if (key === "unknown") return t(current === "disk" ? "sortUnknownDisk" : "sortUnknown");
-    if (key.startsWith("size:")) return t("sortUnderSize", { size: new Intl.NumberFormat(getLocale()).format(Number(key.slice(5))) });
+    if (key.startsWith("size:")) return t("sortUpToSize", { size: new Intl.NumberFormat(getLocale()).format(Number(key.slice(5))) });
     const labels = { installed: "sortInstalled", uninstalled: "sortUninstalled" } as const;
     const label = labels[key as keyof typeof labels];
     return label ? t(label) : key;

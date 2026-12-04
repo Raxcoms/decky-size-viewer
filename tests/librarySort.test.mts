@@ -18,7 +18,7 @@ test("groups download and required space independently, placing unknown values l
     ["size:60", [2]], ["size:30", [1]], ["unknown", [7]], ["installed", [4, 5, 3, 6]],
   ]);
   assert.deepEqual(groupGames(games, "required").slice(0, 2).map((s) => [s.key, s.games.map((g) => g.appid)]), [
-    ["size:120", [1]], ["unknown", [2, 7]],
+    ["size:110", [1]], ["unknown", [2, 7]],
   ]);
 });
 
@@ -49,13 +49,28 @@ test("custom sections do not inherit the previous native sort's cover labels", (
   }
 });
 
-test("uses strict size boundaries and keeps growing in 10 GiB steps", () => {
+test("includes the stated size and keeps growing in 10 GiB steps", () => {
   const values = [0.5, 1, 2, 5, 10, 20, 100, 110, 251];
   const apps: SortableGame[] = values.map((value, index) => ({
     appid: index + 1, name: String(value), installed: false, download: value * gib, required: value * gib,
   }));
-  const expected = ["size:260", "size:120", "size:110", "size:30", "size:20", "size:10", "size:5", "size:2", "size:1"];
+  const expected = ["size:260", "size:110", "size:100", "size:20", "size:10", "size:5", "size:2", "size:1"];
   for (const mode of ["download", "required"] as const) {
-    assert.deepEqual(groupGames(apps, mode).map((section) => section.key), expected);
+    const sections = groupGames(apps, mode);
+    assert.deepEqual(sections.map((section) => section.key), expected);
+    for (const value of [1, 2, 5, 10, 20, 100, 110]) {
+      assert.ok(sections.find((section) => section.key === `size:${value}`)?.games.some((game) => game.name === String(value)));
+    }
+  }
+});
+
+test("sizes just above a boundary enter the next group", () => {
+  const boundaries = [1, 2, 5, 10, 20, 100];
+  const next = [2, 5, 10, 20, 30, 110];
+  for (const mode of ["download", "required"] as const) {
+    boundaries.forEach((size, index) => {
+      const game: SortableGame = { appid: index + 1, name: "Game", installed: false, [mode]: size * gib + 1 };
+      assert.equal(groupGames([game], mode)[0].key, `size:${next[index]}`);
+    });
   }
 });

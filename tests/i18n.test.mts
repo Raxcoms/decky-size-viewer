@@ -25,11 +25,13 @@ test("Steam language overrides the browser fallback and updates subscribers", as
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(getLocale(), "pt-BR");
   assert.equal(t("required", { size: "2,0 GiB" }), "Necessário 2,0 GiB");
+  assert.equal(t("sortUpToSize", { size: "10" }), "10 GiB ou menos");
   language = "german";
   refresh?.();
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(getLocale(), "en");
   assert.equal(t("required", { size: "2.0 GiB" }), "Required 2.0 GiB");
+  assert.equal(t("sortUpToSize", { size: "10" }), "10 GiB or less");
   assert.equal(changes, 2);
   stop();
   unsubscribe();

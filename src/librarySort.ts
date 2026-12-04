@@ -39,7 +39,7 @@ function compareSize(a: SortableGame, b: SortableGame, field: "download" | "requ
 
 function sizeGroup(bytes: number): string {
   const gib = bytes / 1024 ** 3;
-  const upper = gib < 1 ? 1 : gib < 2 ? 2 : gib < 5 ? 5 : gib < 10 ? 10 : (Math.floor(gib / 10) + 1) * 10;
+  const upper = gib <= 1 ? 1 : gib <= 2 ? 2 : gib <= 5 ? 5 : gib <= 10 ? 10 : Math.ceil(gib / 10) * 10;
   return `size:${upper}`;
 }
 
