@@ -16,19 +16,19 @@ function Content() {
     void setSetting(key, value).then((next) => { setSettings(next); updateSettings(next); }).catch(console.error);
   };
   const apply = (next: Settings) => { setSettings(next); updateSettings(next); };
-  const chooseColor = (role: ColorRole) => {
+  const chooseColor = (role: ColorRole, event: MouseEvent) => {
     const style = settings.style;
     const [h, saturation, lightness, alpha] = colorParts(colorsFor(style, settings.style_colors)[role]);
     const labels = { background: "backgroundColor", text: "textColor", accent: "accentColor" } as const;
     const modal = showModal(<ColorPicker closeModal={() => modal.Close()} title={t(labels[role])}
       initial={[h, saturation, lightness, alpha]}
-      onConfirm={(color) => void setStyleColor(style, role, color).then(apply).catch(console.error)} />);
+      onConfirm={(color) => void setStyleColor(style, role, color).then(apply).catch(console.error)} />, (event.currentTarget as Element).ownerDocument.defaultView || undefined);
   };
   const folders = (window as any).installFolderStore?.AllInstallFolders || [];
   const disks = disksFor(folders);
-  const chooseAccent = (status: AccentStatus | "disk", key: string, label: string, color: string) => {
+  const chooseAccent = (status: AccentStatus | "disk", key: string, label: string, color: string, event: MouseEvent) => {
     const modal = showModal(<ColorPicker closeModal={() => modal.Close()} title={label}
-      initial={colorParts(color)} onConfirm={(value) => void setAccentColor(status, key, value).then(apply).catch(console.error)} />);
+      initial={colorParts(color)} onConfirm={(value) => void setAccentColor(status, key, value).then(apply).catch(console.error)} />, (event.currentTarget as Element).ownerDocument.defaultView || undefined);
   };
   const colors = colorsFor(settings.style, settings.style_colors);
   const labels = { background: "backgroundColor", text: "textColor", accent: "accentColor" } as const;
@@ -65,7 +65,7 @@ function Content() {
     </div>
     <PanelSectionRow><ToggleField label={t("advancedColors")} checked={advanced} onChange={(value) => void setAdvancedColors(settings.style, value).then(apply).catch(console.error)} /></PanelSectionRow>
     {advanced && colorRoles(settings.style).filter((role) => role !== "accent" || (settings.accent_installed_mode === "solid" || settings.accent_uninstalled_mode === "solid")).map((role) => <PanelSectionRow key={role}>
-      <ButtonItem layout="below" onClick={() => chooseColor(role)}>
+      <ButtonItem layout="below" onClick={(event) => chooseColor(role, event)}>
         <span style={{ display: "flex", width: "100%", textAlign: "left", alignItems: "center", justifyContent: "flex-start", gap: 8 }}>
           <span style={{ display: "inline-block", width: 18, height: 18, flexShrink: 0, background: colors[role], border: "1px solid #aaa", borderRadius: 3 }} />
           {t(labels[role])}
@@ -73,17 +73,17 @@ function Content() {
       </ButtonItem>
     </PanelSectionRow>)}
     {advanced && (settings.accent_installed_mode === "solid" || settings.accent_uninstalled_mode === "solid") && settings.style === "text" && <PanelSectionRow>
-      <ButtonItem layout="below" onClick={() => chooseColor("accent")}><span style={{ display: "flex", width: "100%", textAlign: "left", alignItems: "center", justifyContent: "flex-start", gap: 8 }}><span style={{ width: 18, height: 18, flexShrink: 0, background: colors.accent, border: "1px solid #aaa", borderRadius: 3 }} />{t("accentColor")}</span></ButtonItem>
+      <ButtonItem layout="below" onClick={(event) => chooseColor("accent", event)}><span style={{ display: "flex", width: "100%", textAlign: "left", alignItems: "center", justifyContent: "flex-start", gap: 8 }}><span style={{ width: 18, height: 18, flexShrink: 0, background: colors.accent, border: "1px solid #aaa", borderRadius: 3 }} />{t("accentColor")}</span></ButtonItem>
     </PanelSectionRow>}
     {advanced && (settings.accent_installed_mode === "dynamic" || settings.accent_uninstalled_mode === "dynamic") && (["installable", "unavailable", "unknown"] as AccentStatus[]).filter((status) => status === "unknown" || settings.accent_uninstalled_mode === "dynamic").map((status) => {
       const label = t(status === "installable" ? "installableColor" : status === "unavailable" ? "unavailableColor" : "unknownColor");
       const color = settings.accent_colors[status] || accentDefaults[status];
-      return <PanelSectionRow key={status}><ButtonItem layout="below" onClick={() => chooseAccent(status, status, label, color)}><span style={{ display: "flex", width: "100%", textAlign: "left", alignItems: "center", justifyContent: "flex-start", gap: 8 }}><span style={{ width: 18, height: 18, flexShrink: 0, background: color, border: "1px solid #aaa", borderRadius: 3 }} />{label}</span></ButtonItem></PanelSectionRow>;
+      return <PanelSectionRow key={status}><ButtonItem layout="below" onClick={(event) => chooseAccent(status, status, label, color, event)}><span style={{ display: "flex", width: "100%", textAlign: "left", alignItems: "center", justifyContent: "flex-start", gap: 8 }}><span style={{ width: 18, height: 18, flexShrink: 0, background: color, border: "1px solid #aaa", borderRadius: 3 }} />{label}</span></ButtonItem></PanelSectionRow>;
     })}
     {advanced && settings.accent_installed_mode === "dynamic" && disks.map(({ key, label: name }) => {
       const label = t("diskColor", { disk: name });
       const color = diskColor(key, folders, settings.disk_colors);
-      return <PanelSectionRow key={key}><ButtonItem layout="below" onClick={() => chooseAccent("disk", key, label, color)}><span style={{ display: "flex", width: "100%", textAlign: "left", alignItems: "center", justifyContent: "flex-start", gap: 8 }}><span style={{ width: 18, height: 18, flexShrink: 0, background: color, border: "1px solid #aaa", borderRadius: 3 }} />{label}</span></ButtonItem></PanelSectionRow>;
+      return <PanelSectionRow key={key}><ButtonItem layout="below" onClick={(event) => chooseAccent("disk", key, label, color, event)}><span style={{ display: "flex", width: "100%", textAlign: "left", alignItems: "center", justifyContent: "flex-start", gap: 8 }}><span style={{ width: 18, height: 18, flexShrink: 0, background: color, border: "1px solid #aaa", borderRadius: 3 }} />{label}</span></ButtonItem></PanelSectionRow>;
     })}
     <PanelSectionRow><ButtonItem layout="below" onClick={() => void resetStyleColors(settings.style).then(apply).catch(console.error)}>{t("resetStyle")}</ButtonItem></PanelSectionRow>
   </PanelSection>
