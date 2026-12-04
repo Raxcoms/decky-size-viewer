@@ -11,6 +11,7 @@ export interface Settings {
   landscape_position: Placement;
   style_colors: StyleColors;
   advanced_colors: Partial<Record<OverlayStyle, boolean>>;
+  accent_thickness: number;
   accent_installed_mode: AccentMode;
   accent_uninstalled_mode: AccentMode;
   accent_colors: AccentColors;
@@ -21,9 +22,9 @@ export interface InstalledSize {
   library: string | null;
   incomplete: boolean;
 }
-export const defaults: Settings = { installed: true, disk: true, required: true, download: true, style: "classic", portrait_position: "top", landscape_position: "right", style_colors: {}, advanced_colors: {}, accent_installed_mode: "dynamic", accent_uninstalled_mode: "dynamic", accent_colors: {}, disk_colors: {} };
+export const defaults: Settings = { installed: true, disk: true, required: true, download: true, style: "classic", portrait_position: "top", landscape_position: "right", style_colors: {}, advanced_colors: {}, accent_thickness: 2, accent_installed_mode: "dynamic", accent_uninstalled_mode: "dynamic", accent_colors: {}, disk_colors: {} };
 export const getSettings = callable<[], Settings>("get_settings");
-export const setSetting = callable<["installed" | "disk" | "required" | "download" | "style" | "portrait_position" | "landscape_position" | "accent_installed_mode" | "accent_uninstalled_mode", boolean | OverlayStyle | Placement | AccentMode], Settings>("set_setting");
+export const setSetting = callable<["installed" | "disk" | "required" | "download" | "style" | "portrait_position" | "landscape_position" | "accent_installed_mode" | "accent_uninstalled_mode" | "accent_thickness", boolean | number | OverlayStyle | Placement | AccentMode], Settings>("set_setting");
 export const getInstalledSize = callable<[number], InstalledSize | null>("get_installed_size");
 
 export const getEstimate = callable<[number, string], { download: number } | null>("get_estimate");

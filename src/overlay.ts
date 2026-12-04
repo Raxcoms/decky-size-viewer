@@ -224,7 +224,7 @@ function scan(): void {
     const position = inSearch ? settings.landscape_position : settings.portrait_position;
     const side = isSidePlacement(position);
     const colors = colorsFor(settings.style, settings.style_colors);
-    const selectedAccent = accentMode === "hidden" ? "0" : `2px solid ${accentMode === "solid" ? colors.accent : accentColor}`;
+    const selectedAccent = accentMode === "hidden" ? "0" : `${settings.accent_thickness}px solid ${accentMode === "solid" ? colors.accent : accentColor}`;
     const appearance = JSON.stringify([inSearch, position, settings.style, colors, selectedAccent]);
     if (badge.dataset.layout !== appearance) {
       badge.dataset.layout = appearance;

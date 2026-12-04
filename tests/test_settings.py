@@ -26,6 +26,9 @@ class SettingsTests(unittest.IsolatedAsyncioTestCase):
                 await plugin.set_advanced_colors("classic", 1)
             with self.assertRaises(ValueError):
                 await plugin.set_advanced_colors("solid", True)
+            await plugin.set_setting("accent_thickness", 5)
+            with self.assertRaises(ValueError):
+                await plugin.set_setting("accent_thickness", 11)
             await plugin.set_setting("portrait_position", "bottom")
             await plugin.set_style_color("glass", "text", "hsla(1, 2%, 3%, 1)")
             await plugin.set_style_color("classic", "text", "hsla(4, 5%, 6%, 1)")
@@ -33,6 +36,7 @@ class SettingsTests(unittest.IsolatedAsyncioTestCase):
             restored = module.Plugin()
             await restored._main()
             self.assertEqual(restored.settings["portrait_position"], "bottom")
+            self.assertEqual(restored.settings["accent_thickness"], 5)
             self.assertEqual(restored.settings["advanced_colors"], {"classic": True, "glass": True})
             await restored.set_advanced_colors("glass", False)
             await restored._main()
