@@ -61,12 +61,14 @@ export function createSortData(onChange: () => void, onFailure: (error: unknown)
       if (done) return;
       done = true;
       clearTimeout(timeout);
+      if (unavailableTimer !== undefined) clearTimeout(unavailableTimer);
       try { activeSubscription?.unregister?.(); } catch (error) { console.error(error); }
       activeSubscription = undefined;
       cancelDetails = undefined;
       resolve(value);
     };
-    const timeout = setTimeout(() => finish(unavailable ? null : undefined), 4000);
+    const timeout = setTimeout(() => finish(undefined), 4000);
+    let unavailableTimer: ReturnType<typeof setTimeout> | undefined;
     cancelDetails = () => finish(undefined);
     const api = (window as any).SteamClient?.Apps;
     if (typeof api?.RegisterForAppDetails !== "function") {
@@ -76,8 +78,13 @@ export function createSortData(onChange: () => void, onFailure: (error: unknown)
     try {
       activeSubscription = api.RegisterForAppDetails(app.appid, (detail: any) => {
         const size = requiredSpaceUpdate(detail?.lDiskSpaceRequiredBytes);
-        if (size === null) unavailable = true;
-        else if (size !== undefined) finish(size);
+        if (size === null) {
+          unavailable = true;
+          if (unavailableTimer === undefined) unavailableTimer = setTimeout(() => finish(unavailable ? null : undefined), 500);
+        } else if (size !== undefined) {
+          unavailable = false;
+          finish(size);
+        }
       });
       if (done) { try { activeSubscription?.unregister?.(); } catch (error) { console.error(error); } activeSubscription = undefined; }
       else if (typeof activeSubscription?.unregister !== "function") {
