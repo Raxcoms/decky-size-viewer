@@ -4,6 +4,7 @@ import { requiredSpaceUpdate } from "./requiredSpace";
 import { createCacheWriter } from "./cacheWriter";
 import { appForImage, isLibraryArtwork } from "./steamArtwork";
 import { createArtworkCompatibilityCheck } from "./artworkCompatibility";
+import { shouldProbeLibraryArtwork } from "./artworkRoute";
 import { findClassModule, findSP } from "@decky/ui";
 import { routerHook } from "@decky/api";
 import { CachedValue, getEstimate, getInstalledSize, getSizeCache, InstalledSize, putSizeCache, Settings } from "./api";
@@ -232,7 +233,8 @@ function scan(): void {
   const viewports = new Map<Element, DOMRect>();
   const covers: { root: HTMLElement; app: SteamApp | undefined; visible: boolean; width: number; eligible: boolean }[] = [];
   // Read cover geometry before changing any badges to avoid repeated layout work.
-  const artworkCandidates = inLibrary ? Array.from(doc.querySelectorAll("._TabContentsScroll img, [role=grid] img")).filter((image) =>
+  const probeArtwork = shouldProbeLibraryArtwork(window.location.pathname, inLibrary);
+  const artworkCandidates = probeArtwork ? Array.from(doc.querySelectorAll("._TabContentsScroll img, [role=grid] img")).filter((image) =>
     image.closest('[role="gridcell"] [role="link"]') && image.getClientRects().length > 0) : [];
   for (const image of Array.from(doc.querySelectorAll("._TabContentsScroll img"))) {
     const root = image.parentElement;
@@ -247,9 +249,9 @@ function scan(): void {
     covers.push({ root, app, visible, width: root.clientWidth, eligible: !inSearch || (!!image.closest("[role=gridcell]") && !!app && libraryIds.has(app.appid)) });
   }
   const recognized = covers.some((cover) => cover.visible && cover.app);
-  if (inLibrary && !artworkCompatibility.observe(artworkCandidates.length, recognized ? 1 : 0, Date.now()))
+  if (!artworkCompatibility.observe(artworkCandidates.length, recognized ? 1 : 0, Date.now()))
     throw new Error("Steam library artwork could not be identified");
-  if (inLibrary && artworkCandidates.length && !recognized) {
+  if (probeArtwork && artworkCandidates.length && !recognized) {
     if (compatibilityTimer === undefined) compatibilityTimer = setTimeout(() => { compatibilityTimer = undefined; schedule(); }, 1000);
   } else if (compatibilityTimer !== undefined) {
     clearTimeout(compatibilityTimer);
