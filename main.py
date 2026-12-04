@@ -17,7 +17,7 @@ from size_viewer.cache import SizeCache
 from size_viewer.appearance import STYLES, PLACEMENTS, ROLES, valid_color, valid_style_colors, ACCENT_MODES, ACCENT_STATUSES, valid_accent_colors
 
 
-DEFAULTS = {"installed": True, "disk": True, "required": True, "download": True, "style": "classic", "portrait_position": "top", "landscape_position": "right", "style_colors": {}, "advanced_colors": {}, "accent_thickness": 2, "accent_installed_mode": "dynamic", "accent_uninstalled_mode": "dynamic", "accent_colors": {}, "disk_colors": {}}
+DEFAULTS = {"installed": True, "disk": True, "required": True, "download": True, "style": "classic", "portrait_position": "top", "landscape_position": "right", "style_colors": {}, "advanced_colors": {}, "accent_thickness": 2, "accent_installed_mode": "dynamic", "accent_uninstalled_mode": "dynamic", "accent_colors": {}, "disk_colors": {}, "style_accent_colors": {}, "style_disk_colors": {}}
 
 
 class Plugin:
@@ -65,6 +65,12 @@ class Plugin:
                     self.settings[key] = mode
             self.settings["accent_colors"] = valid_accent_colors(saved.get("accent_colors"))
             self.settings["disk_colors"] = valid_accent_colors(saved.get("disk_colors"), disk=True)
+            for field, legacy, disk in (("style_accent_colors", "accent_colors", False), ("style_disk_colors", "disk_colors", True)):
+                value = saved.get(field)
+                if isinstance(value, dict):
+                    self.settings[field] = {style: valid_accent_colors(colors, disk=disk) for style, colors in value.items() if style in STYLES}
+                elif self.settings[legacy]:
+                    self.settings[field] = {style: self.settings[legacy].copy() for style in STYLES}
         except (OSError, ValueError, AttributeError):
             pass
 
@@ -93,13 +99,15 @@ class Plugin:
             advanced = {**self.settings["advanced_colors"], style: True}
             return self._save_settings({**self.settings, "style_colors": colors, "advanced_colors": advanced})
 
-    async def set_accent_color(self, status: str, key: str, color: str):
-        if not valid_color(color) or not isinstance(key, str) or not key or len(key) > 1024 or not (status == "disk" or (status in ACCENT_STATUSES and key == status)):
+    async def set_accent_color(self, style: str, status: str, key: str, color: str):
+        if style not in STYLES or not valid_color(color) or not isinstance(key, str) or not key or len(key) > 1024 or not (status == "disk" or (status in ACCENT_STATUSES and key == status)):
             raise ValueError("Invalid accent color")
-        field = "disk_colors" if status == "disk" else "accent_colors"
+        field = "style_disk_colors" if status == "disk" else "style_accent_colors"
         async with self.lock:
-            colors = {**self.settings[field], key: color}
-            return self._save_settings({**self.settings, field: colors})
+            colors = {**self.settings[field]}
+            colors[style] = {**colors.get(style, {}), key: color}
+            advanced = {**self.settings["advanced_colors"], style: True}
+            return self._save_settings({**self.settings, field: colors, "advanced_colors": advanced})
 
     async def reset_style_colors(self, style: str):
         if style not in STYLES:
@@ -107,7 +115,13 @@ class Plugin:
         async with self.lock:
             colors = {**self.settings["style_colors"]}
             colors.pop(style, None)
-            return self._save_settings({**self.settings, "style_colors": colors})
+            advanced = {**self.settings["advanced_colors"], style: True}
+            accents = {**self.settings["style_accent_colors"]}
+            disks = {**self.settings["style_disk_colors"]}
+            accents.pop(style, None)
+            disks.pop(style, None)
+            return self._save_settings({**self.settings, "style_colors": colors, "advanced_colors": advanced,
+                                        "style_accent_colors": accents, "style_disk_colors": disks})
 
     def _save_settings(self, settings):
         path = Path(decky.DECKY_PLUGIN_SETTINGS_DIR) / "settings.json"

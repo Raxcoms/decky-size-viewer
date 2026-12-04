@@ -183,7 +183,10 @@ function scan(): void {
     if (!app || (inSearch && (!image.closest("[role=gridcell]") || !libraryIds.has(app.appid)))) { badge?.remove(); continue; }
     const lines: { label: string; value: string }[] = [];
     const folders = (window as any).installFolderStore?.AllInstallFolders || [];
-    let accentColor = settings.accent_colors.unknown || accentDefaults.unknown;
+    const customColors = settings.advanced_colors[settings.style] === true;
+    const accentColors = customColors ? settings.style_accent_colors[settings.style] || {} : {};
+    const diskColors = customColors ? settings.style_disk_colors[settings.style] || {} : {};
+    let accentColor = accentColors.unknown || accentDefaults.unknown;
     const installed = isInstalledLocally(app);
     const accentMode = installed ? settings.accent_installed_mode : settings.accent_uninstalled_mode;
     if (installed) {
@@ -191,7 +194,7 @@ function scan(): void {
       const value = cache.get(app.appid)?.value;
       const folder = folderForLibrary(folders, value?.library);
       const key = folder ? diskKey(folder) : "";
-      accentColor = key ? diskColor(key, folders, settings.disk_colors) : settings.accent_colors.unknown || accentDefaults.unknown;
+      accentColor = key ? diskColor(key, folders, diskColors) : accentColors.unknown || accentDefaults.unknown;
       if (value && settings.installed) lines.push({ label: t(value.incomplete ? "overlayPartial" : "overlayInstalled"), value: formatSize(value.bytes) });
       if (value?.library && settings.disk) {
         const library = value.library;
@@ -200,7 +203,7 @@ function scan(): void {
     } else if (app.appid < 0x80000000) {
       if (settings.required || accentMode === "dynamic") requestDetails(app.appid);
       const status = installStatus(app, details.get(app.appid), librarySpace || folders);
-      accentColor = settings.accent_colors[status] || accentDefaults[status];
+      accentColor = accentColors[status] || accentDefaults[status];
       if (settings.required) {
         const value = details.get(app.appid);
         if (value) lines.push({ label: t("overlayRequired"), value: formatSize(value) });
@@ -229,7 +232,7 @@ function scan(): void {
     const position = inSearch ? settings.landscape_position : settings.portrait_position;
     const side = isSidePlacement(position);
     const scale = Math.max(0.3, root.clientWidth / (inSearch ? 300 : 160));
-    const colors = colorsFor(settings.style, settings.style_colors);
+    const colors = colorsFor(settings.style, settings.style_colors, customColors);
     const selectedAccent = accentMode === "hidden" ? "0" : `${settings.accent_thickness}px solid ${accentMode === "solid" ? colors.accent : accentColor}`;
     const appearance = JSON.stringify([inSearch, position, settings.style, colors, selectedAccent, scale]);
     if (badge.dataset.layout !== appearance) {

@@ -12,8 +12,8 @@ export const styleDefaults: Record<OverlayStyle, Record<ColorRole, string>> = {
   text: { background: "hsla(0, 0%, 0%, 0)", text: "hsla(0, 0%, 100%, 1)", accent: "hsla(0, 0%, 100%, 1)" },
 };
 
-export function colorsFor(style: OverlayStyle, saved: StyleColors): Record<ColorRole, string> {
-  return { ...styleDefaults[style], ...saved[style] };
+export function colorsFor(style: OverlayStyle, saved: StyleColors, enabled = true): Record<ColorRole, string> {
+  return { ...styleDefaults[style], ...(enabled ? saved[style] : undefined) };
 }
 
 export function colorRoles(style: OverlayStyle): ColorRole[] {

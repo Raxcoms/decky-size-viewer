@@ -5,6 +5,8 @@ import { colorParts, colorRoles, colorsFor, isSidePlacement, styleDefaults, acce
 test("styles keep their own colors and expose relevant controls", () => {
   const saved = { glass: { text: "hsla(120, 50%, 50%, 1)" } };
   assert.equal(colorsFor("glass", saved).text, "hsla(120, 50%, 50%, 1)");
+  assert.equal(colorsFor("glass", saved, false).text, styleDefaults.glass.text);
+  assert.equal(colorsFor("glass", saved, true).text, "hsla(120, 50%, 50%, 1)");
   assert.equal(colorsFor("classic", saved).text, styleDefaults.classic.text);
   assert.deepEqual(colorRoles("text"), ["text"]);
   assert.deepEqual(colorRoles("glass"), ["background", "text", "accent"]);
