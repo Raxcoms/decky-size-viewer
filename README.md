@@ -19,7 +19,7 @@ For non-Steam shortcuts, Steam does not reliably identify the game's own install
 
 ## Change the overlay style
 
-Open **Styling** in the Size Viewer panel to choose Standard, Glass, Text only, or Solid. Choose separate positions for portrait and landscape covers. Turn on **Advanced colors** to adjust the colors available for that style. Color choices are saved separately for each style. Select **Reset style colors** to restore the selected style's defaults.
+Open **Styling** in the Size Viewer panel to choose Standard, Blur, or Text only. Choose separate positions for portrait and landscape covers. Turn on **Advanced colors** to adjust the colors available for that style. Color choices are saved separately for each style. Select **Reset style colors** to restore the selected style's defaults.
 
 Size Viewer saves the last known values for faster display and checks visible titles again in the background. Download estimates use Steam's local metadata; Steam is responsible for updating that metadata.
 

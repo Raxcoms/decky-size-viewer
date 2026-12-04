@@ -1,3 +1,4 @@
+import { appForImage, isLibraryArtwork } from "./steamArtwork";
 import { findClassModule, findSP } from "@decky/ui";
 import { routerHook } from "@decky/api";
 import { CachedValue, getEstimate, getInstalledSize, getSizeCache, InstalledSize, putSizeCache, Settings } from "./api";
@@ -33,23 +34,13 @@ let assetClasses: Record<string, string> | undefined;
 
 function formatSize(bytes: number): string { return formatBytes(bytes, getLocale()); }
 
-function appForImage(image: Element): SteamApp | undefined {
-  const key = Object.keys(image).find((item) => item.startsWith("__reactFiber"));
-  let fiber = key ? (image as any)[key] : undefined;
-  while (fiber) {
-    const app = fiber.memoizedProps?.app;
-    if (Number.isInteger(app?.appid) && app.appid > 0) return app;
-    fiber = fiber.return;
-  }
-  return undefined;
-}
-
 function queueCache(key: string, value: CachedValue): void {
   writes[key] = value;
   if (writeTimer === undefined && !writing) writeTimer = window.setTimeout(flushCache, 500);
 }
 
 function flushCache(): void {
+  const current = generation;
   writeTimer = undefined;
   if (writing || !Object.keys(writes).length) return;
   const batch = writes;
@@ -57,8 +48,9 @@ function flushCache(): void {
   writing = true;
   void putSizeCache(batch).catch((error) => {
     console.error("Size Viewer could not save cached sizes", error);
-    writes = { ...batch, ...writes };
+    if (current === generation) writes = { ...batch, ...writes };
   }).finally(() => {
+    if (current !== generation) return;
     writing = false;
     if (active && Object.keys(writes).length) writeTimer = window.setTimeout(flushCache, 5000);
   });
@@ -178,8 +170,7 @@ function scan(): void {
   assetClasses ||= findClassModule((module) => Boolean(module?.Container && module?.PortraitImage && module?.ShowDemoBanner && module?.DemoBanner)) as Record<string, string> | undefined;
   for (const image of Array.from(doc.querySelectorAll("._TabContentsScroll img"))) {
     const root = image.parentElement;
-    const steamArtwork = image.matches("img[src*='/library_capsule.jpg'], img[src*='/library_600x900.jpg'], img[src*='/library_header.jpg']");
-    if (!root || !(steamArtwork || (assetClasses?.Container && root.classList.contains(assetClasses.Container)))) continue;
+    if (!root || !isLibraryArtwork(image, assetClasses?.Container)) continue;
     const app = appForImage(image);
     let badge = root.querySelector<HTMLElement>(`[${attribute}]`);
     if (!app || (inSearch && (!image.closest("[role=gridcell]") || !libraryIds.has(app.appid)))) { badge?.remove(); continue; }
@@ -324,6 +315,7 @@ export function startOverlay(initial: Settings): () => void {
   return () => {
     active = false;
     generation++;
+    writing = false;
     pending.clear();
     estimatesPending.clear();
     refreshingSpace = false;

@@ -1,5 +1,6 @@
 import { DialogBody, DialogButton, DialogButtonPrimary, DialogFooter, DialogHeader, Focusable, ModalRoot, SliderField, gamepadSliderClasses } from "@decky/ui";
 import { useLayoutEffect, useState } from "react";
+import { pickerStyles } from "./uiStyles";
 import { checkerboard, colorTracks } from "./colorTracks";
 import { t } from "./i18n";
 
@@ -29,14 +30,7 @@ export function ColorPicker({ title, initial, onConfirm, closeModal, onDismiss }
       </div>
     </div></DialogHeader>
     <DialogBody>
-    <style>{`
-      .size-viewer-footer button { width: auto; min-width: 0; flex: 1 1 0; }
-      .size-viewer-color-picker .${track} { --left-track-color: transparent; --colored-toggles-main-color: transparent; }
-      .size-viewer-hue .${track} { background: ${tracks.hue}; }
-      .size-viewer-saturation .${track} { background: ${tracks.saturation}; }
-      .size-viewer-lightness .${track} { background: ${tracks.lightness}; }
-      .size-viewer-alpha .${track} { background-image: ${tracks.alpha}; background-size: 100% 100%, 12px 12px; background-color: #d0d0d0; }
-    `}</style>
+    <style>{pickerStyles(track, tracks)}</style>
     <div className="size-viewer-color-picker">
       <div className="size-viewer-hue"><SliderField label={t("hue")} value={hue} min={0} max={360} onChange={setHue} showValue editableValue /></div>
       <div className="size-viewer-saturation"><SliderField label={t("saturation")} value={saturation} min={0} max={100} onChange={setSaturation} showValue editableValue /></div>
