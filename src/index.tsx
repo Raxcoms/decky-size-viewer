@@ -12,7 +12,7 @@ function ColorPickerModal({ render, restore, closeModal }: {
   restore: () => void;
   closeModal?: () => void;
 }) {
-  return <>{render(() => { closeModal?.(); restore(); }, restore)}</>;
+  return <>{render(() => closeModal?.(), restore)}</>;
 }
 
 type NavigationHandle = { TakeFocus: () => boolean };
@@ -46,8 +46,7 @@ function openColorPicker(picker: (close: () => void, restore: () => void) => Rea
       if (panel && scrollTop !== undefined) panel.scrollTop = scrollTop;
     });
   };
-  const modal = showModal(<ColorPickerModal render={picker} restore={restoreFocus} />);
-  void modal.ClosedPromise.then(restoreFocus);
+  showModal(<ColorPickerModal render={picker} restore={restoreFocus} />);
 }
 
 function ColorButton({ onClick, children }: { onClick: (event: MouseEvent, navigation: NavigationHandle | null) => void; children: React.ReactNode }) {

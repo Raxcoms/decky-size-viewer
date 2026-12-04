@@ -1,5 +1,5 @@
 import { DialogBody, DialogButton, DialogButtonPrimary, DialogFooter, DialogHeader, Focusable, ModalRoot, SliderField, gamepadSliderClasses } from "@decky/ui";
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { checkerboard, colorTracks } from "./colorTracks";
 import { t } from "./i18n";
 
@@ -12,7 +12,7 @@ interface Props {
 }
 
 export function ColorPicker({ title, initial, onConfirm, closeModal, onDismiss }: Props) {
-  useEffect(() => () => onDismiss(), []);
+  useLayoutEffect(() => () => onDismiss(), []);
   const [hue, setHue] = useState(initial[0]);
   const [saturation, setSaturation] = useState(initial[1]);
   const [lightness, setLightness] = useState(initial[2]);
