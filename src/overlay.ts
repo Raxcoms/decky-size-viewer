@@ -84,7 +84,7 @@ export function applySortMeasurement(app: SteamApp, mode: "disk" | "download" | 
   }
   const key = mode === "disk" ? `installed:${app.appid}` : mode === "required" ? `required:${app.appid}`
     : `${app.has_native_linux_binaries ? "download-linux" : "download"}:${app.appid}`;
-  queueCache(key, value);
+  if (changed) queueCache(key, value);
   if (changed) { measurementsChanged(); schedule(); }
   return true;
 }
