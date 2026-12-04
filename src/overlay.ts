@@ -1,5 +1,6 @@
 import { findClassModule, findSP } from "@decky/ui";
-import { getEstimate, getInstalledSize, InstalledSize, Settings } from "./api";
+import { routerHook } from "@decky/api";
+import { CachedValue, getEstimate, getInstalledSize, getSizeCache, InstalledSize, putSizeCache, Settings } from "./api";
 import { getLocale, subscribeLocale, t } from "./i18n";
 import { isLibraryGridRoute } from "./library";
 import { formatSize as formatBytes } from "./size";
@@ -10,11 +11,17 @@ const cache = new Map<number, { value: InstalledSize | null; time: number }>();
 const pending = new Set<number>();
 const estimates = new Map<string, { value: { download: number } | null; time: number }>();
 const estimatesPending = new Set<string>();
-const details = new Map<number, number | null>();
+const details = new Map<number, number>();
+const detailChecks = new Map<number, number>();
+let writes: Record<string, CachedValue> = {};
+let writeTimer: number | undefined;
+let writing = false;
 const subscriptions = new Map<number, { unregister: () => void; timer: number }>();
 let settings: Settings;
 let timer: number | undefined;
 let poll: number | undefined;
+let burst: number | undefined;
+let lastPath = "";
 let observer: MutationObserver | undefined;
 let documentSeen: Document | undefined;
 let active = false;
@@ -33,16 +40,62 @@ function appForImage(image: Element): SteamApp | undefined {
   return undefined;
 }
 
+function queueCache(key: string, value: CachedValue): void {
+  writes[key] = value;
+  if (writeTimer === undefined && !writing) writeTimer = window.setTimeout(flushCache, 500);
+}
+
+function flushCache(): void {
+  writeTimer = undefined;
+  if (writing || !Object.keys(writes).length) return;
+  const batch = writes;
+  writes = {};
+  writing = true;
+  void putSizeCache(batch).catch((error) => {
+    console.error("Size Viewer could not save cached sizes", error);
+    writes = { ...batch, ...writes };
+  }).finally(() => {
+    writing = false;
+    if (active && Object.keys(writes).length) writeTimer = window.setTimeout(flushCache, 5000);
+  });
+}
+
+function loadCachedSizes(): void {
+  void getSizeCache().then((entries) => {
+    if (!active) return;
+    for (const [key, value] of Object.entries(entries)) {
+      const [kind, idText] = key.split(":");
+      const id = Number(idText);
+      if (!Number.isInteger(id) || id <= 0) continue;
+      if (kind === "required" && typeof value === "number" && value > 0 && !details.has(id)) {
+        details.set(id, value);
+      } else if (kind === "installed" && typeof value === "object" && value && "bytes" in value && !cache.get(id)?.value) {
+        cache.set(id, { value, time: 0 });
+      } else if ((kind === "download" || kind === "download-linux") && typeof value === "object" && value && "download" in value) {
+        const estimateKey = `${id}:${kind === "download-linux" ? "linux" : "windows"}`;
+        if (!estimates.get(estimateKey)?.value) estimates.set(estimateKey, { value, time: 0 });
+      }
+    }
+    schedule();
+  }).catch((error) => console.error("Size Viewer could not load cached sizes", error));
+}
+
 function requestDetails(id: number): void {
   const apps = (window as any).SteamClient?.Apps;
-  if (details.has(id) || subscriptions.has(id) || !apps?.RegisterForAppDetails) return;
-  details.set(id, null);
+  const lastCheck = detailChecks.get(id) || 0;
+  if (subscriptions.has(id) || Date.now() - lastCheck < 300000 || !apps?.RegisterForAppDetails) return;
+  detailChecks.set(id, Date.now());
   try {
     const subscription = apps.RegisterForAppDetails(id, (value: any) => {
       if (!active) return;
       const bytes = Number(value?.lDiskSpaceRequiredBytes);
-      if (Number.isFinite(bytes) && bytes > 0) details.set(id, bytes);
-      schedule();
+      if (Number.isSafeInteger(bytes) && bytes > 0) {
+        if (details.get(id) !== bytes) {
+          details.set(id, bytes);
+          queueCache(`required:${id}`, bytes);
+          schedule();
+        }
+      }
     });
     if (subscription?.unregister) {
       const timer = window.setTimeout(() => {
@@ -62,9 +115,17 @@ function requestEstimate(id: number, platform: string): void {
   if (estimatesPending.has(key) || (cached && Date.now() - cached.time < 300000)) return;
   estimatesPending.add(key);
   getEstimate(id, platform).then((value) => {
-    if (active) estimates.set(key, { value, time: Date.now() });
-  }).catch((error) => console.error("Size Viewer estimate failed", error))
-    .finally(() => { estimatesPending.delete(key); if (active) schedule(); });
+    if (!active) return;
+    if (value) {
+      estimates.set(key, { value, time: Date.now() });
+      queueCache(`${platform === "linux" ? "download-linux" : "download"}:${id}`, value);
+    } else {
+      estimates.set(key, { value: estimates.get(key)?.value ?? null, time: Date.now() });
+    }
+  }).catch((error) => {
+    console.error("Size Viewer estimate failed", error);
+    if (active) estimates.set(key, { value: estimates.get(key)?.value ?? null, time: Date.now() });
+  }).finally(() => { estimatesPending.delete(key); if (active) schedule(); });
 }
 
 function requestSize(id: number): void {
@@ -72,9 +133,17 @@ function requestSize(id: number): void {
   if (pending.has(id) || (entry && Date.now() - entry.time < 300000)) return;
   pending.add(id);
   getInstalledSize(id).then((value) => {
-    if (active) cache.set(id, { value, time: Date.now() });
-  }).catch((error) => console.error("Size Viewer storage scan failed", error))
-    .finally(() => { pending.delete(id); if (active) schedule(); });
+    if (!active) return;
+    if (value) {
+      cache.set(id, { value, time: Date.now() });
+      queueCache(`installed:${id}`, value);
+    } else {
+      cache.set(id, { value: cache.get(id)?.value ?? null, time: Date.now() });
+    }
+  }).catch((error) => {
+    console.error("Size Viewer storage scan failed", error);
+    if (active) cache.set(id, { value: cache.get(id)?.value ?? null, time: Date.now() });
+  }).finally(() => { pending.delete(id); if (active) schedule(); });
 }
 
 function scan(): void {
@@ -86,7 +155,7 @@ function scan(): void {
     observer?.disconnect();
     documentSeen = doc;
     observer = new MutationObserver(() => schedule());
-    observer.observe(doc.body || doc.documentElement, { childList: true, subtree: true });
+    observer.observe(doc.body || doc.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
   }
   const inLibrary = isLibraryGridRoute(window.location.pathname);
   for (const badge of Array.from(doc.querySelectorAll(`[${attribute}]`))) {
@@ -169,16 +238,38 @@ export function startOverlay(initial: Settings): () => void {
   settings = initial;
   active = true;
   const unsubscribeLocale = subscribeLocale(schedule);
+  const libraryPatch = routerHook.addPatch("/library", (props) => {
+    schedule();
+    return props;
+  });
+  loadCachedSizes();
   schedule();
-  poll = window.setInterval(schedule, 5000);
+  poll = window.setInterval(() => {
+    const path = window.location.pathname;
+    if (path !== lastPath || !documentSeen) {
+      lastPath = path;
+      if (burst !== undefined) window.clearInterval(burst);
+      let attempts = 0;
+      schedule();
+      burst = window.setInterval(() => {
+        schedule();
+        if (++attempts >= 20 && burst !== undefined) { window.clearInterval(burst); burst = undefined; }
+      }, 250);
+    }
+  }, 500);
   return () => {
     active = false;
     unsubscribeLocale();
+    routerHook.removePatch("/library", libraryPatch);
+    if (writeTimer !== undefined) window.clearTimeout(writeTimer);
+    writeTimer = undefined;
+    flushCache();
     observer?.disconnect();
     documentSeen?.querySelectorAll(`[${attribute}]`).forEach((badge) => badge.remove());
     subscriptions.forEach((subscription) => { window.clearTimeout(subscription.timer); subscription.unregister(); });
     subscriptions.clear();
     details.clear();
+    detailChecks.clear();
     cache.clear();
     estimates.clear();
     observer = undefined;
@@ -186,5 +277,8 @@ export function startOverlay(initial: Settings): () => void {
     if (timer !== undefined) window.clearTimeout(timer);
     timer = undefined;
     if (poll !== undefined) window.clearInterval(poll);
+    if (burst !== undefined) window.clearInterval(burst);
+    burst = undefined;
+    lastPath = "";
   };
 }

@@ -17,3 +17,7 @@ export const setSetting = callable<[keyof Settings, boolean], Settings>("set_set
 export const getInstalledSize = callable<[number], InstalledSize | null>("get_installed_size");
 
 export const getEstimate = callable<[number, string], { download: number } | null>("get_estimate");
+
+export type CachedValue = InstalledSize | { download: number } | number;
+export const getSizeCache = callable<[], Record<string, CachedValue>>("get_size_cache");
+export const putSizeCache = callable<[Record<string, CachedValue>], void>("put_size_cache");
