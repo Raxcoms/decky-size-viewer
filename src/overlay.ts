@@ -26,6 +26,8 @@ let lastPath = "";
 let observer: MutationObserver | undefined;
 let documentSeen: Document | undefined;
 let active = false;
+let librarySpace: any[] | undefined;
+let refreshingSpace = false;
 let assetClasses: Record<string, string> | undefined;
 
 function formatSize(bytes: number): string { return formatBytes(bytes, getLocale()); }
@@ -192,7 +194,7 @@ function scan(): void {
       }
     } else if (app.appid < 0x80000000) {
       if (settings.required || accentMode === "dynamic") requestDetails(app.appid);
-      const status = installStatus(app, details.get(app.appid), folders);
+      const status = installStatus(app, details.get(app.appid), librarySpace || folders);
       accentColor = settings.accent_colors[status] || accentDefaults[status];
       if (settings.required) {
         const value = details.get(app.appid);
@@ -269,6 +271,16 @@ function schedule(): void {
   timer = window.setTimeout(() => { timer = undefined; scan(); }, 100);
 }
 
+function refreshLibrarySpace(): void {
+  const api = (window as any).SteamClient?.InstallFolder;
+  if (refreshingSpace || !api?.GetInstallFolders) return;
+  refreshingSpace = true;
+  void Promise.resolve(api.GetInstallFolders()).then((folders) => {
+    if (active && Array.isArray(folders)) { librarySpace = folders; schedule(); }
+  }).catch((error) => console.error("Size Viewer could not refresh library space", error))
+    .finally(() => { refreshingSpace = false; });
+}
+
 export function updateSettings(value: Settings): void { settings = value; schedule(); }
 export function startOverlay(initial: Settings): () => void {
   settings = initial;
@@ -283,10 +295,11 @@ export function startOverlay(initial: Settings): () => void {
     return props;
   });
   loadCachedSizes();
+  refreshLibrarySpace();
   schedule();
   let lastRefresh = Date.now();
   poll = window.setInterval(() => {
-    if (Date.now() - lastRefresh >= 30000) { lastRefresh = Date.now(); schedule(); }
+    if (Date.now() - lastRefresh >= 30000) { lastRefresh = Date.now(); refreshLibrarySpace(); schedule(); }
     const path = window.location.pathname;
     if (path !== lastPath || !documentSeen) {
       lastPath = path;
@@ -301,6 +314,7 @@ export function startOverlay(initial: Settings): () => void {
   }, 500);
   return () => {
     active = false;
+    librarySpace = undefined;
     unsubscribeLocale();
     routerHook.removePatch("/library", libraryPatch);
     routerHook.removePatch("/search", searchPatch);

@@ -21,6 +21,6 @@ export function installStatus(app: SteamApp, required: number | undefined, folde
   if (app.display_status !== 9 || !Number.isFinite(required) || !required || required <= 0) return "unknown";
   const mounted = folders.filter((folder) => folder.bIsMounted !== false);
   const known = mounted.filter((folder) => Number.isFinite(folder.nFreeSpace) && folder.nFreeSpace! >= 0);
-  if (known.some((folder) => folder.nFreeSpace! >= required)) return "installable";
+  if (known.some((folder) => folder.nFreeSpace! > required)) return "installable";
   return known.length && known.length === mounted.length ? "unavailable" : "unknown";
 }

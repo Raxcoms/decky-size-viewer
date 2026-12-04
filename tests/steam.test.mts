@@ -13,7 +13,8 @@ test("install status checks whether a single mounted library has enough space", 
   const { installStatus } = await import("../src/steam.ts");
   const app = { appid: 1, display_status: 9 };
   assert.equal(installStatus(app, 100, [{ nFreeSpace: 99 }, { nFreeSpace: 99 }]), "unavailable");
-  assert.equal(installStatus(app, 100, [{ nFreeSpace: 99 }, { nFreeSpace: 100 }]), "installable");
+  assert.equal(installStatus(app, 100, [{ nFreeSpace: 99 }, { nFreeSpace: 101 }]), "installable");
+  assert.equal(installStatus(app, 100, [{ nFreeSpace: 100 }]), "unavailable");
   assert.equal(installStatus(app, 100, [{ nFreeSpace: 500, bIsMounted: false }, { nFreeSpace: 50 }]), "unavailable");
   assert.equal(installStatus(app, 100, [{ nFreeSpace: 50 }, {}]), "unknown");
   assert.equal(installStatus(app, undefined, [{ nFreeSpace: 500 }]), "unknown");
