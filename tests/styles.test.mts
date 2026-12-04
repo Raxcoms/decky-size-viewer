@@ -36,3 +36,10 @@ test("disk colors are distinct for large library lists", () => {
   const colors = folders.map((folder) => diskColor(folder.strDriveName, folders, {}));
   assert.equal(new Set(colors).size, folders.length);
 });
+
+test("disk colors remain stable as other libraries appear or disappear", () => {
+  const folder = { strDriveName: "/media/game" };
+  const before = diskColor(folder.strDriveName, [folder], {});
+  assert.equal(diskColor(folder.strDriveName, [{ strDriveName: "/aaa" }, folder], {}), before);
+  assert.equal(diskColor(folder.strDriveName, [], {}), before);
+});

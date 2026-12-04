@@ -50,8 +50,9 @@ export function disksFor(folders: SteamFolder[]): { key: string; label: string }
 export function folderForLibrary(folders: SteamFolder[], library: string | null | undefined): SteamFolder | undefined {
   return library ? folders.find((folder) => folder.strFolderPath && normalizePath(folder.strFolderPath) === normalizePath(library)) : undefined;
 }
-export function diskColor(key: string, folders: SteamFolder[], saved: Record<string, string>): string {
-  const index = disksFor(folders).findIndex((disk) => disk.key === key);
-  const hue = (201 + Math.max(index, 0) * 137.508) % 360;
+export function diskColor(key: string, _folders: SteamFolder[], saved: Record<string, string>): string {
+  let hash = 2166136261;
+  for (const char of key) hash = Math.imul(hash ^ char.codePointAt(0)!, 16777619);
+  const hue = (hash >>> 0) / 0x100000000 * 360;
   return saved[key] || `hsla(${hue.toFixed(2)}, 85%, 65%, 1)`;
 }
