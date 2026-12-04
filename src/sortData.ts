@@ -40,7 +40,7 @@ export function createSortData(onChange: () => void, onFailure: (error: unknown)
   const keyFor = (app: LibraryApp, mode: LibrarySort) => mode === "disk" ? `installed:${app.appid}`
     : mode === "required" ? `required:${app.appid}` : `${app.has_native_linux_binaries ? "download-linux" : "download"}:${app.appid}`;
   const record = (key: string, value: CachedValue) => {
-    if (JSON.stringify(values.get(key)) === JSON.stringify(value)) return;
+    if (values.has(key) && JSON.stringify(values.get(key)) === JSON.stringify(value)) return;
     values.set(key, value);
     writer.put(key, value);
     onChange();
