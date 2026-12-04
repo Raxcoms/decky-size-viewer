@@ -18,7 +18,12 @@ export function ColorPicker({ title, initial, onConfirm, closeModal }: Props) {
   const color = `hsla(${hue}, ${saturation}%, ${lightness}%, ${alpha})`;
   const tracks = colorTracks(hue, saturation, lightness);
   const track = gamepadSliderClasses.SliderTrack;
-  return <ConfirmModal strTitle={title} onCancel={closeModal} onOK={() => { onConfirm(color); closeModal(); }} bAllowFullSize>
+  return <ConfirmModal strTitle={<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", gap: 12 }}>
+    <span>{title}</span>
+    <div style={{ width: 40, height: 40, flexShrink: 0, background: checkerboard, backgroundSize: "12px 12px", border: "1px solid #aaa" }}>
+      <div style={{ width: "100%", height: "100%", background: color }} />
+    </div>
+  </div>} onCancel={closeModal} onOK={() => { onConfirm(color); closeModal(); }} bAllowFullSize>
     <style>{`
       .size-viewer-color-picker .${track} { --left-track-color: transparent; --colored-toggles-main-color: transparent; }
       .size-viewer-hue .${track} { background: ${tracks.hue}; }
@@ -27,12 +32,6 @@ export function ColorPicker({ title, initial, onConfirm, closeModal }: Props) {
       .size-viewer-alpha .${track} { background-image: ${tracks.alpha}; background-size: 100% 100%, 12px 12px; background-color: #d0d0d0; }
     `}</style>
     <div className="size-viewer-color-picker">
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-        <span />
-        <div style={{ width: 40, height: 40, background: checkerboard, backgroundSize: "12px 12px", border: "1px solid #aaa" }}>
-          <div style={{ width: "100%", height: "100%", background: color }} />
-        </div>
-      </div>
       <div className="size-viewer-hue"><SliderField label={t("hue")} value={hue} min={0} max={360} onChange={setHue} showValue editableValue /></div>
       <div className="size-viewer-saturation"><SliderField label={t("saturation")} value={saturation} min={0} max={100} onChange={setSaturation} showValue editableValue /></div>
       <div className="size-viewer-lightness"><SliderField label={t("lightness")} value={lightness} min={0} max={100} onChange={setLightness} showValue editableValue /></div>

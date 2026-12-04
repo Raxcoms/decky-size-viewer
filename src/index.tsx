@@ -9,6 +9,8 @@ import { AccentMode, AccentStatus, accentDefaults, accentModes, ColorRole, color
 
 function openColorPicker(picker: (close: () => void) => React.ReactNode, event: MouseEvent) {
   const target = event.currentTarget as Element;
+  const panel = target.closest('[role="tabpanel"]');
+  const scrollTop = panel?.scrollTop;
   const controller = (window as any).FocusNavController;
   const tree = controller?.GetActiveNavTree?.();
   const findNode = (node: any): any => {
@@ -23,9 +25,17 @@ function openColorPicker(picker: (close: () => void) => React.ReactNode, event: 
   const node = findNode(tree?.Root);
   const modal = showModal(picker(() => modal.Close()));
   void modal.ClosedPromise.then(() => {
-    window.setTimeout(() => {
-      if (tree?.IsActiveFocusNavTree?.() && target.isConnected) node?.BTakeFocus?.();
-    }, 100);
+    let attempts = 0;
+    const restoreFocus = () => {
+      if (!target.isConnected || attempts++ >= 20) return;
+      if (tree?.IsActiveFocusNavTree?.()) {
+        node?.BTakeFocus?.();
+        if (panel && scrollTop !== undefined) panel.scrollTop = scrollTop;
+      } else {
+        window.setTimeout(restoreFocus, 100);
+      }
+    };
+    window.setTimeout(restoreFocus, 100);
   });
 }
 
