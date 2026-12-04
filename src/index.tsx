@@ -97,7 +97,13 @@ function Content() {
       if (pendingFocus !== pending || !target.isConnected) return;
       findNode(tree.Root)?.BTakeFocus?.();
       const panel = target.closest('[role="tabpanel"]');
-      if (panel) panel.scrollTop = pending.scroll;
+      if (panel) {
+        panel.scrollTop = pending.scroll;
+        const owner = target.ownerDocument.defaultView;
+        for (const delay of [150, 350, 600]) owner?.setTimeout(() => {
+          if (target.isConnected && target.classList.contains("gpfocus")) panel.scrollTop = pending.scroll;
+        }, delay);
+      }
       pendingFocus = undefined;
     });
   });
