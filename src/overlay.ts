@@ -244,7 +244,7 @@ function scan(): void {
     }
     const position = inSearch ? settings.landscape_position : settings.portrait_position;
     const side = isSidePlacement(position);
-    const scale = Math.max(0.3, width / (inSearch ? 300 : 160));
+    const scale = Math.max(0.3, width / (inSearch ? 240 : 160));
     const selectedAccent = accentMode === "hidden" ? "0" : `${settings.accent_thickness}px solid ${accentMode === "solid" ? colors.accent : accentColor}`;
     const appearance = JSON.stringify([inSearch, position, settings.style, colors, selectedAccent, scale]);
     if (badge.dataset.layout !== appearance) {
@@ -253,7 +253,7 @@ function scan(): void {
       Object.assign(badge.style, {
         top: position === "bottom" ? "auto" : "0", bottom: position === "bottom" ? "0" : "auto",
         left: position === "right" ? "auto" : "0", right: position === "right" ? "0" : "auto",
-        width: side ? (inSearch ? "38%" : "46%") : "100%", height: side ? "100%" : "auto",
+        width: side ? "max-content" : "100%", maxWidth: side ? "60%" : "100%", height: side ? "100%" : "auto",
         padding: side ? `${3 * scale}px ${6 * scale}px` : `${5 * scale}px ${6 * scale}px ${6 * scale}px`,
         borderTop: position === "top" ? accent : "0", borderBottom: position === "bottom" ? accent : "0",
         borderLeft: position === "left" ? accent : "0", borderRight: position === "right" ? accent : "0",
@@ -275,7 +275,7 @@ function scan(): void {
         Object.assign(item.style, { flex: side ? "0 1 auto" : "1 1 max-content", minWidth: "0", maxWidth: "100%" });
         const caption = doc.createElement("div");
         const amount = doc.createElement("div");
-        Object.assign(caption.style, { fontSize: `${9 * scale}px`, fontWeight: "500", lineHeight: "1.2", color: colors.text, opacity: "0.75" });
+        Object.assign(caption.style, { fontSize: `${9 * scale}px`, fontWeight: "500", lineHeight: "1.2", color: colors.text, opacity: "0.75", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" });
         Object.assign(amount.style, { fontSize: `${11 * scale}px`, fontWeight: "700", lineHeight: "1.25", color: colors.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" });
         caption.textContent = label;
         amount.textContent = value;
