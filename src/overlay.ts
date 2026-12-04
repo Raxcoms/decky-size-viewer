@@ -1,3 +1,4 @@
+import { requiredSpaceUpdate } from "./requiredSpace";
 import { createCacheWriter } from "./cacheWriter";
 import { appForImage, isLibraryArtwork } from "./steamArtwork";
 import { findClassModule, findSP } from "@decky/ui";
@@ -14,7 +15,7 @@ const cache = new Map<number, { value: InstalledSize | null; time: number }>();
 const pending = new Set<number>();
 const estimates = new Map<string, { value: { download: number } | null; time: number }>();
 const estimatesPending = new Set<string>();
-const details = new Map<number, number>();
+const details = new Map<number, number | null>();
 const detailChecks = new Map<number, number>();
 const cacheWriter = createCacheWriter<CachedValue>(putSizeCache, (error) => console.error("Size Viewer could not save cached sizes", error));
 const subscriptions = new Map<number, { unregister: () => void; timer: number }>();
@@ -67,21 +68,27 @@ function requestDetails(id: number): void {
   if (subscriptions.has(id) || Date.now() - lastCheck < 300000 || !apps?.RegisterForAppDetails) return;
   detailChecks.set(id, Date.now());
   try {
+    let unavailable = false;
     const subscription = apps.RegisterForAppDetails(id, (value: any) => {
       if (!active || current !== generation) return;
-      const bytes = Number(value?.lDiskSpaceRequiredBytes);
-      if (Number.isSafeInteger(bytes) && bytes > 0) {
-        if (details.get(id) !== bytes) {
-          details.set(id, bytes);
-          queueCache(`required:${id}`, bytes);
-          schedule();
-        }
+      const bytes = requiredSpaceUpdate(value?.lDiskSpaceRequiredBytes);
+      if (bytes === undefined) return;
+      unavailable = bytes === null;
+      if (bytes !== null && details.get(id) !== bytes) {
+        details.set(id, bytes);
+        queueCache(`required:${id}`, bytes);
+        schedule();
       }
     });
     if (subscription?.unregister) {
       const timer = window.setTimeout(() => {
         subscription.unregister();
         subscriptions.delete(id);
+        if (active && current === generation && unavailable) {
+          details.set(id, null);
+          queueCache(`required:${id}`, null);
+          schedule();
+        }
       }, 10000);
       subscriptions.set(id, { unregister: () => subscription.unregister(), timer });
     }
@@ -183,7 +190,7 @@ function scan(): void {
       }
     } else if (app.appid < 0x80000000) {
       if (settings.required || accentMode === "dynamic") requestDetails(app.appid);
-      const status = installStatus(app, details.get(app.appid), librarySpace || folders);
+      const status = installStatus(app, details.get(app.appid) ?? undefined, librarySpace || folders);
       accentColor = accentColors[status] || accentDefaults[status];
       if (settings.required) {
         const value = details.get(app.appid);
