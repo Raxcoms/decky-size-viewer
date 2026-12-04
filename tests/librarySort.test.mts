@@ -15,10 +15,10 @@ const games: SortableGame[] = [
 
 test("groups download and required space independently, placing unknown values last", () => {
   assert.deepEqual(groupGames(games, "download").map((s) => [s.key, s.games.map((g) => g.appid)]), [
-    ["over50", [2]], ["over20", [1]], ["unknown", [7]], ["installed", [4, 5, 3, 6]],
+    ["size:60", [2]], ["size:30", [1]], ["unknown", [7]], ["installed", [4, 5, 3, 6]],
   ]);
   assert.deepEqual(groupGames(games, "required").slice(0, 2).map((s) => [s.key, s.games.map((g) => g.appid)]), [
-    ["over100", [1]], ["unknown", [2, 7]],
+    ["size:120", [1]], ["unknown", [2, 7]],
   ]);
 });
 
@@ -34,7 +34,7 @@ test("live overlay measurements take precedence over the cached sort snapshot", 
   assert.equal(preferLive(undefined, cached), cached);
   assert.equal(preferLive(null, cached), null);
   const game: SortableGame = { appid: 8, name: "Game", installed: false, required: preferLive(25 * gib, undefined) ?? undefined };
-  assert.equal(groupGames([game], "required")[0].key, "over20");
+  assert.equal(groupGames([game], "required")[0].key, "size:30");
 });
 
 test("custom sections do not inherit the previous native sort's cover labels", () => {
@@ -46,5 +46,16 @@ test("custom sections do not inherit the previous native sort's cover labels", (
     assert.equal(custom.collection, "games");
     assert.equal(original.eSortBy, nativeSort);
     assert.deepEqual(original.childSections, ["native"]);
+  }
+});
+
+test("uses strict size boundaries and keeps growing in 10 GiB steps", () => {
+  const values = [0.5, 1, 2, 5, 10, 20, 100, 110, 251];
+  const apps: SortableGame[] = values.map((value, index) => ({
+    appid: index + 1, name: String(value), installed: false, download: value * gib, required: value * gib,
+  }));
+  const expected = ["size:260", "size:120", "size:110", "size:30", "size:20", "size:10", "size:5", "size:2", "size:1"];
+  for (const mode of ["download", "required"] as const) {
+    assert.deepEqual(groupGames(apps, mode).map((section) => section.key), expected);
   }
 });

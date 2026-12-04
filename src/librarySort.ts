@@ -37,6 +37,12 @@ function compareSize(a: SortableGame, b: SortableGame, field: "download" | "requ
   return second - first || compareName(a, b);
 }
 
+function sizeGroup(bytes: number): string {
+  const gib = bytes / 1024 ** 3;
+  const upper = gib < 1 ? 1 : gib < 2 ? 2 : gib < 5 ? 5 : gib < 10 ? 10 : (Math.floor(gib / 10) + 1) * 10;
+  return `size:${upper}`;
+}
+
 export function groupGames(games: readonly SortableGame[], sort: LibrarySort): GameSection[] {
   const groups = new Map<string, SortableGame[]>();
   for (const game of games) {
@@ -45,7 +51,7 @@ export function groupGames(games: readonly SortableGame[], sort: LibrarySort): G
       key = !game.installed ? "uninstalled" : game.library ? `disk:${game.library}` : "unknown";
     } else {
       const bytes = game[sort];
-      key = game.installed ? "installed" : bytes === undefined ? "unknown" : bytes > 100 * 1024 ** 3 ? "over100" : bytes > 50 * 1024 ** 3 ? "over50" : bytes > 20 * 1024 ** 3 ? "over20" : "under20";
+      key = game.installed ? "installed" : bytes === undefined || !Number.isFinite(bytes) || bytes < 0 ? "unknown" : sizeGroup(bytes);
     }
     const group = groups.get(key) || [];
     group.push(game);
@@ -53,7 +59,7 @@ export function groupGames(games: readonly SortableGame[], sort: LibrarySort): G
   }
   const keys = sort === "disk"
     ? [...groups.keys()].filter((key) => key.startsWith("disk:")).sort((a, b) => a.localeCompare(b)).concat(["unknown", "uninstalled"])
-    : ["over100", "over50", "over20", "under20", "unknown", "installed"];
+    : [...groups.keys()].filter((key) => key.startsWith("size:")).sort((a, b) => Number(b.slice(5)) - Number(a.slice(5))).concat(["unknown", "installed"]);
   const field = sort === "disk" ? "installedBytes" : sort;
   return keys.filter((key) => groups.has(key)).map((key) => ({ key, games: groups.get(key)!.sort((a, b) => compareSize(a, b, field)) }));
 }

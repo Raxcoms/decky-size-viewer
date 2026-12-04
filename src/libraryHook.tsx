@@ -4,7 +4,7 @@ import * as React from "react";
 import { customSectionProps, groupGames, LibrarySort } from "./librarySort";
 import { createSortData, LibraryApp } from "./sortData";
 import { diskKey, folderForLibrary } from "./styles";
-import { t } from "./i18n";
+import { getLocale, t } from "./i18n";
 
 const storageKey = "size-viewer-library-sort";
 const choices: LibrarySort[] = ["download", "required", "disk"];
@@ -82,7 +82,8 @@ export function startLibrarySorting(): () => void {
       return folder?.strUserLabel || folder?.strDriveName || path;
     }
     if (key === "unknown") return t(current === "disk" ? "sortUnknownDisk" : "sortUnknown");
-    const labels = { installed: "sortInstalled", uninstalled: "sortUninstalled", over100: "sortOver100", over50: "sortOver50", over20: "sortOver20", under20: "sortUnder20" } as const;
+    if (key.startsWith("size:")) return t("sortUnderSize", { size: new Intl.NumberFormat(getLocale()).format(Number(key.slice(5))) });
+    const labels = { installed: "sortInstalled", uninstalled: "sortUninstalled" } as const;
     const label = labels[key as keyof typeof labels];
     return label ? t(label) : key;
   }
