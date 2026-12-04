@@ -15,6 +15,11 @@ export function preferLive<T>(live: T | null | undefined, cached: T | null | und
   return live === undefined ? cached : live;
 }
 
+export function customSectionProps<T extends { eSortBy?: unknown; childSections: unknown }>(props: T, childSections: T["childSections"]): T {
+  // Steam otherwise shows cover labels from the previously selected native sort.
+  return { ...props, childSections, eSortBy: undefined };
+}
+
 export interface GameSection {
   key: string;
   games: SortableGame[];

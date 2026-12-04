@@ -1,7 +1,7 @@
 import { afterPatch, type Patch } from "@decky/ui";
 import { routerHook } from "@decky/api";
 import * as React from "react";
-import { groupGames, LibrarySort } from "./librarySort";
+import { customSectionProps, groupGames, LibrarySort } from "./librarySort";
 import { createSortData, LibraryApp } from "./sortData";
 import { diskKey, folderForLibrary } from "./styles";
 import { t } from "./i18n";
@@ -118,7 +118,7 @@ export function startLibrarySorting(): () => void {
             hideHeaderIfEmpty: false, children: group.games.map((game) => byId.get(game.appid)).filter(Boolean),
             refSection: ref.section, refItemsPerRow: ref.items };
         });
-        return React.cloneElement(element, { ...element.props, childSections });
+        return React.cloneElement(element, customSectionProps(element.props, childSections));
       });
     };
     gridTypes.set(original, Grid);

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { groupGames, preferLive, type SortableGame } from "../src/librarySort.ts";
+import { customSectionProps, groupGames, preferLive, type SortableGame } from "../src/librarySort.ts";
 
 const gib = 1024 ** 3;
 const games: SortableGame[] = [
@@ -35,4 +35,16 @@ test("live overlay measurements take precedence over the cached sort snapshot", 
   assert.equal(preferLive(null, cached), null);
   const game: SortableGame = { appid: 8, name: "Game", installed: false, required: preferLive(25 * gib, undefined) ?? undefined };
   assert.equal(groupGames([game], "required")[0].key, "over20");
+});
+
+test("custom sections do not inherit the previous native sort's cover labels", () => {
+  for (const nativeSort of [1, 8]) {
+    const original = { eSortBy: nativeSort, childSections: ["native"], collection: "games" };
+    const custom = customSectionProps(original, ["custom"]);
+    assert.equal(custom.eSortBy, undefined);
+    assert.deepEqual(custom.childSections, ["custom"]);
+    assert.equal(custom.collection, "games");
+    assert.equal(original.eSortBy, nativeSort);
+    assert.deepEqual(original.childSections, ["native"]);
+  }
 });
