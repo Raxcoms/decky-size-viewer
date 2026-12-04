@@ -8,6 +8,25 @@ from pathlib import Path
 
 
 class SettingsTests(unittest.IsolatedAsyncioTestCase):
+    async def test_custom_sort_defaults_and_persists(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            sys.modules["decky"] = types.SimpleNamespace(DECKY_PLUGIN_SETTINGS_DIR=str(root), DECKY_PLUGIN_RUNTIME_DIR=str(root))
+            module = importlib.import_module("main")
+            plugin = module.Plugin()
+            await plugin._main()
+            self.assertTrue(plugin.settings["custom_sort"])
+            await plugin.set_setting("custom_sort", False)
+            restored = module.Plugin()
+            await restored._main()
+            self.assertFalse(restored.settings["custom_sort"])
+            with self.assertRaises(ValueError):
+                await restored.set_setting("custom_sort", 1)
+            await restored.set_setting("custom_sort", True)
+            self.assertTrue(restored.settings["custom_sort"])
+            sys.modules.pop("main", None)
+            sys.modules.pop("decky", None)
+
     async def test_legacy_colors_enable_advanced_but_new_disabled_settings_stay_disabled(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
