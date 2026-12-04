@@ -1,11 +1,13 @@
 import { definePlugin } from "@decky/api";
 import { ButtonItem, DropdownItem, Focusable, PanelSection, PanelSectionRow, SliderField, ToggleField, showModal, staticClasses } from "@decky/ui";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { defaults, getSettings, resetStyleColors, Settings, setSetting, setStyleColor, setAccentColor, setAdvancedColors } from "./api";
 import { startOverlay, updateSettings } from "./overlay";
 import { getLocale, startLocale, subscribeLocale, t } from "./i18n";
 import { ColorPicker } from "./ColorPicker";
 import { AccentMode, AccentStatus, accentDefaults, accentModes, ColorRole, colorParts, colorRoles, colorsFor, diskColor, disksFor, OverlayStyle, Placement, placementOptions, styleOptions } from "./styles";
+
+let pendingFocus: { label: string; scroll: number } | undefined;
 
 function ColorPickerModal({ render, restore, closeModal }: {
   render: (close: () => void, restore: () => void) => React.ReactNode;
@@ -22,6 +24,7 @@ function openColorPicker(picker: (close: () => void, restore: () => void) => Rea
   const target = event.currentTarget as Element;
   const panel = target.closest('[role="tabpanel"]');
   const scrollTop = panel?.scrollTop;
+  pendingFocus = { label: target.textContent?.trim() || "", scroll: scrollTop ?? 0 };
   const controller = (window as any).FocusNavController;
   const tree = controller?.GetActiveContext?.()?.m_rgGamepadNavigationTrees?.find(
     (item: any) => item.Root?.Element?.contains(target),
@@ -62,6 +65,31 @@ function Content() {
   const navigation = useRef<NavigationHandle>(null);
   const advanced = settings.advanced_colors[settings.style] ?? false;
   useEffect(() => { void getSettings().then((value) => { panelSettings = value; setSettings(value); }).catch(console.error); }, []);
+  useLayoutEffect(() => {
+    const pending = pendingFocus;
+    if (!pending) return;
+    const controller = (window as any).FocusNavController;
+    const tree = controller?.GetActiveContext?.()?.m_rgGamepadNavigationTrees?.find((item: any) => item.id === "QuickAccess-NA");
+    const root = tree?.Root?.Element as HTMLElement | undefined;
+    const target = Array.from(root?.querySelectorAll("button") || []).find((button) => button.textContent?.trim() === pending.label);
+    if (!target) return;
+    const findNode = (node: any): any => {
+      if (!node) return undefined;
+      if (node.Element === target) return node;
+      for (const child of node.m_rgChildren || []) {
+        const found = findNode(child);
+        if (found) return found;
+      }
+      return undefined;
+    };
+    target.ownerDocument.defaultView?.requestAnimationFrame(() => {
+      if (pendingFocus !== pending || !target.isConnected) return;
+      findNode(tree.Root)?.BTakeFocus?.();
+      const panel = target.closest('[role="tabpanel"]');
+      if (panel) panel.scrollTop = pending.scroll;
+      pendingFocus = undefined;
+    });
+  });
   const change = (key: "installed" | "disk" | "required" | "download" | "style" | "portrait_position" | "landscape_position" | "accent_installed_mode" | "accent_uninstalled_mode" | "accent_thickness", value: boolean | number | OverlayStyle | Placement | AccentMode) => {
     void setSetting(key, value).then(apply).catch(console.error);
   };
