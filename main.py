@@ -17,7 +17,7 @@ from size_viewer.cache import SizeCache
 from size_viewer.appearance import STYLES, PLACEMENTS, ROLES, valid_color, valid_style_colors, ACCENT_MODES, ACCENT_STATUSES, valid_accent_colors
 
 
-DEFAULTS = {"installed": True, "disk": True, "required": True, "download": True, "style": "classic", "portrait_position": "top", "landscape_position": "right", "style_colors": {}, "accent_mode": "dynamic", "accent_colors": {}, "disk_colors": {}}
+DEFAULTS = {"installed": True, "disk": True, "required": True, "download": True, "style": "classic", "portrait_position": "top", "landscape_position": "right", "style_colors": {}, "accent_installed_mode": "dynamic", "accent_uninstalled_mode": "dynamic", "accent_colors": {}, "disk_colors": {}}
 
 
 class Plugin:
@@ -42,8 +42,10 @@ class Plugin:
                 if isinstance(saved.get(key), str) and saved[key] in PLACEMENTS:
                     self.settings[key] = saved[key]
             self.settings["style_colors"] = valid_style_colors(saved.get("style_colors"))
-            if isinstance(saved.get("accent_mode"), str) and saved["accent_mode"] in ACCENT_MODES:
-                self.settings["accent_mode"] = saved["accent_mode"]
+            for key in ("accent_installed_mode", "accent_uninstalled_mode"):
+                mode = saved.get(key, saved.get("accent_mode"))
+                if isinstance(mode, str) and mode in ACCENT_MODES:
+                    self.settings[key] = mode
             self.settings["accent_colors"] = valid_accent_colors(saved.get("accent_colors"))
             self.settings["disk_colors"] = valid_accent_colors(saved.get("disk_colors"), disk=True)
         except (OSError, ValueError, AttributeError):
@@ -53,7 +55,7 @@ class Plugin:
         return self.settings.copy()
 
     async def set_setting(self, key: str, value):
-        if not ((key in ("installed", "disk", "required", "download") and type(value) is bool) or (key == "style" and isinstance(value, str) and value in STYLES) or (key == "accent_mode" and isinstance(value, str) and value in ACCENT_MODES) or (key in ("portrait_position", "landscape_position") and isinstance(value, str) and value in PLACEMENTS)):
+        if not ((key in ("installed", "disk", "required", "download") and type(value) is bool) or (key == "style" and isinstance(value, str) and value in STYLES) or (key in ("accent_installed_mode", "accent_uninstalled_mode") and isinstance(value, str) and value in ACCENT_MODES) or (key in ("portrait_position", "landscape_position") and isinstance(value, str) and value in PLACEMENTS)):
             raise ValueError("Invalid setting")
         async with self.lock:
             return self._save_settings({**self.settings, key: value})

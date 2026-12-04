@@ -12,7 +12,7 @@ function Content() {
   const [settings, setSettings] = useState<Settings>(defaults);
   const [advanced, setAdvanced] = useState(false);
   useEffect(() => { void getSettings().then(setSettings).catch(console.error); }, []);
-  const change = (key: "installed" | "disk" | "required" | "download" | "style" | "portrait_position" | "landscape_position" | "accent_mode", value: boolean | OverlayStyle | Placement | AccentMode) => {
+  const change = (key: "installed" | "disk" | "required" | "download" | "style" | "portrait_position" | "landscape_position" | "accent_installed_mode" | "accent_uninstalled_mode", value: boolean | OverlayStyle | Placement | AccentMode) => {
     void setSetting(key, value).then((next) => { setSettings(next); updateSettings(next); }).catch(console.error);
   };
   const apply = (next: Settings) => { setSettings(next); updateSettings(next); };
@@ -51,9 +51,11 @@ function Content() {
     <PanelSectionRow><DropdownItem layout="below" label={t("overlayStyle")} menuLabel={t("overlayStyle")}
       selectedOption={settings.style} rgOptions={styleOptions.map((style) => ({ label: t(style), data: style }))}
       onChange={(option) => change("style", option.data as OverlayStyle)} /></PanelSectionRow>
-    <PanelSectionRow><DropdownItem layout="below" label={t("accentMode")} selectedOption={settings.accent_mode}
-      rgOptions={accentModes.map((mode) => ({ label: t(mode), data: mode }))}
-      onChange={(option) => change("accent_mode", option.data as AccentMode)} /></PanelSectionRow>
+    {(["accent_installed_mode", "accent_uninstalled_mode"] as const).map((key) => <PanelSectionRow key={key}>
+      <DropdownItem layout="below" label={t(key === "accent_installed_mode" ? "installedAccentMode" : "uninstalledAccentMode")}
+        selectedOption={settings[key]} rgOptions={accentModes.map((mode) => ({ label: t(mode), data: mode }))}
+        onChange={(option) => change(key, option.data as AccentMode)} />
+    </PanelSectionRow>)}
     {(["portrait_position", "landscape_position"] as const).map((key) => <PanelSectionRow key={key}>
       <DropdownItem layout="below" label={t(key === "portrait_position" ? "portraitPosition" : "landscapePosition")}
         selectedOption={settings[key]} rgOptions={placementOptions.map((position) => ({ label: t(position), data: position }))}
@@ -61,7 +63,7 @@ function Content() {
     </PanelSectionRow>)}
     </div>
     <PanelSectionRow><ToggleField label={t("advancedColors")} checked={advanced} onChange={setAdvanced} /></PanelSectionRow>
-    {advanced && colorRoles(settings.style).filter((role) => role !== "accent" || settings.accent_mode === "solid").map((role) => <PanelSectionRow key={role}>
+    {advanced && colorRoles(settings.style).filter((role) => role !== "accent" || (settings.accent_installed_mode === "solid" || settings.accent_uninstalled_mode === "solid")).map((role) => <PanelSectionRow key={role}>
       <ButtonItem layout="below" onClick={() => chooseColor(role)}>
         <span style={{ display: "flex", alignItems: "center", justifyContent: "flex-start", gap: 8 }}>
           <span style={{ display: "inline-block", width: 18, height: 18, flexShrink: 0, background: colors[role], border: "1px solid #aaa", borderRadius: 3 }} />
@@ -69,15 +71,15 @@ function Content() {
         </span>
       </ButtonItem>
     </PanelSectionRow>)}
-    {advanced && settings.accent_mode === "solid" && settings.style === "text" && <PanelSectionRow>
+    {advanced && (settings.accent_installed_mode === "solid" || settings.accent_uninstalled_mode === "solid") && settings.style === "text" && <PanelSectionRow>
       <ButtonItem layout="below" onClick={() => chooseColor("accent")}><span style={{ display: "flex", alignItems: "center", gap: 8 }}><span style={{ width: 18, height: 18, flexShrink: 0, background: colors.accent, border: "1px solid #aaa", borderRadius: 3 }} />{t("accentColor")}</span></ButtonItem>
     </PanelSectionRow>}
-    {advanced && settings.accent_mode === "dynamic" && (["installable", "unavailable", "unknown"] as AccentStatus[]).map((status) => {
+    {advanced && (settings.accent_installed_mode === "dynamic" || settings.accent_uninstalled_mode === "dynamic") && (["installable", "unavailable", "unknown"] as AccentStatus[]).filter((status) => status === "unknown" || settings.accent_uninstalled_mode === "dynamic").map((status) => {
       const label = t(status === "installable" ? "installableColor" : status === "unavailable" ? "unavailableColor" : "unknownColor");
       const color = settings.accent_colors[status] || accentDefaults[status];
       return <PanelSectionRow key={status}><ButtonItem layout="below" onClick={() => chooseAccent(status, status, label, color)}><span style={{ display: "flex", alignItems: "center", gap: 8 }}><span style={{ width: 18, height: 18, flexShrink: 0, background: color, border: "1px solid #aaa", borderRadius: 3 }} />{label}</span></ButtonItem></PanelSectionRow>;
     })}
-    {advanced && settings.accent_mode === "dynamic" && disks.map(({ key, label: name }) => {
+    {advanced && settings.accent_installed_mode === "dynamic" && disks.map(({ key, label: name }) => {
       const label = t("diskColor", { disk: name });
       const color = diskColor(key, folders, settings.disk_colors);
       return <PanelSectionRow key={key}><ButtonItem layout="below" onClick={() => chooseAccent("disk", key, label, color)}><span style={{ display: "flex", alignItems: "center", gap: 8 }}><span style={{ width: 18, height: 18, flexShrink: 0, background: color, border: "1px solid #aaa", borderRadius: 3 }} />{label}</span></ButtonItem></PanelSectionRow>;

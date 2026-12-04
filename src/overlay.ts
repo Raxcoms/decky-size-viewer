@@ -177,8 +177,10 @@ function scan(): void {
     const lines: { label: string; value: string }[] = [];
     const folders = (window as any).installFolderStore?.AllInstallFolders || [];
     let accentColor = settings.accent_colors[installStatus(app)] || accentDefaults[installStatus(app)];
-    if (isInstalledLocally(app)) {
-      if (settings.installed || settings.disk || settings.accent_mode === "dynamic") requestSize(app.appid);
+    const installed = isInstalledLocally(app);
+    const accentMode = installed ? settings.accent_installed_mode : settings.accent_uninstalled_mode;
+    if (installed) {
+      if (settings.installed || settings.disk || accentMode === "dynamic") requestSize(app.appid);
       const value = cache.get(app.appid)?.value;
       const folder = folderForLibrary(folders, value?.library);
       const key = folder ? diskKey(folder) : "";
@@ -218,7 +220,7 @@ function scan(): void {
     const position = inSearch ? settings.landscape_position : settings.portrait_position;
     const side = isSidePlacement(position);
     const colors = colorsFor(settings.style, settings.style_colors);
-    const selectedAccent = settings.accent_mode === "hidden" ? "0" : `2px solid ${settings.accent_mode === "solid" ? colors.accent : accentColor}`;
+    const selectedAccent = accentMode === "hidden" ? "0" : `2px solid ${accentMode === "solid" ? colors.accent : accentColor}`;
     const appearance = JSON.stringify([inSearch, position, settings.style, colors, selectedAccent]);
     if (badge.dataset.layout !== appearance) {
       badge.dataset.layout = appearance;
