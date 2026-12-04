@@ -34,7 +34,11 @@ function Content() {
   const labels = { background: "backgroundColor", text: "textColor", accent: "accentColor" } as const;
   return <>
   <PanelSection title={t("coverInformation")}>
-    <PanelSectionRow><ToggleField label={t("installedSize")} description={t("installedDescription")} checked={settings.installed} onChange={(value) => change("installed", value)} /></PanelSectionRow>
+    <div onFocusCapture={(event) => {
+      const panel = event.currentTarget.closest('[role="tabpanel"]');
+      // Steam scrolls to the control and can leave the section heading clipped.
+      if (panel) requestAnimationFrame(() => panel.scrollTo({ top: 0, behavior: "auto" }));
+    }}><PanelSectionRow><ToggleField label={t("installedSize")} description={t("installedDescription")} checked={settings.installed} onChange={(value) => change("installed", value)} /></PanelSectionRow></div>
     <PanelSectionRow><ToggleField label={t("libraryLocation")} checked={settings.disk} onChange={(value) => change("disk", value)} /></PanelSectionRow>
     <PanelSectionRow><ToggleField label={t("requiredSpace")} description={t("requiredDescription")} checked={settings.required} onChange={(value) => change("required", value)} /></PanelSectionRow>
     <PanelSectionRow><ToggleField label={t("downloadEstimate")} description={t("depotDescription")} checked={settings.download} onChange={(value) => change("download", value)} /></PanelSectionRow>
