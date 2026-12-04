@@ -3,7 +3,7 @@ import { routerHook } from "@decky/api";
 import * as React from "react";
 import { customSectionProps, groupGames, LibrarySort, uniqueSectionLabels } from "./librarySort";
 import { createSortData, LibraryApp } from "./sortData";
-import { diskKey, folderForLibrary } from "./styles";
+import { folderForLibrary, librarySortPath } from "./styles";
 import { getLocale, t } from "./i18n";
 import { createFeatureGuard } from "./featureGuard";
 import { nativeSortValue, restoredCustomSort } from "./sortSelection";
@@ -114,7 +114,7 @@ export function startLibrarySorting(onFailure: (error: unknown) => void): () => 
     if (key.startsWith("disk:")) {
       const path = key.slice(5);
       const folders = (window as any).installFolderStore?.AllInstallFolders || [];
-      const folder = folders.find((item: any) => diskKey(item) === path) || folderForLibrary(folders, path);
+      const folder = folderForLibrary(folders, path);
       return folder?.strUserLabel || folder?.strDriveName || path;
     }
     if (key === "unknown") return t(current === "disk" ? "sortUnknownDisk" : "sortUnknown");
@@ -147,8 +147,7 @@ export function startLibrarySorting(onFailure: (error: unknown) => void): () => 
           const folders = (window as any).installFolderStore?.AllInstallFolders || [];
           const groups = groupGames(children.map((child: any) => {
             const game = data.game(child.m_overview);
-            const folder = folderForLibrary(folders, game.library);
-            return folder ? { ...game, library: diskKey(folder) || game.library } : game;
+            return { ...game, library: librarySortPath(folders, game.library) };
           }), current);
           const template = sections[0];
           const labels = uniqueSectionLabels(groups.map((group) => ({ key: group.key, label: sectionLabel(group.key, current) })));
