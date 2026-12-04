@@ -11,7 +11,16 @@ export function isInstalledLocally(app: SteamApp): boolean {
   return app.local_per_client_data?.installed === true;
 }
 
-export function installStatus(app: SteamApp): "installable" | "unavailable" | "unknown" {
+export interface LibrarySpace {
+  bIsMounted?: boolean;
+  nFreeSpace?: number;
+}
+
+export function installStatus(app: SteamApp, required: number | undefined, folders: LibrarySpace[]): "installable" | "unavailable" | "unknown" {
   if (app.BIsUnreleased?.() || app.BIsAppBlocked?.()) return "unavailable";
-  return app.display_status === 9 ? "installable" : "unknown";
+  if (app.display_status !== 9 || !Number.isFinite(required) || !required || required <= 0) return "unknown";
+  const mounted = folders.filter((folder) => folder.bIsMounted !== false);
+  const known = mounted.filter((folder) => Number.isFinite(folder.nFreeSpace) && folder.nFreeSpace! >= 0);
+  if (known.some((folder) => folder.nFreeSpace! >= required)) return "installable";
+  return known.length && known.length === mounted.length ? "unavailable" : "unknown";
 }

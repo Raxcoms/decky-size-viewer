@@ -176,7 +176,7 @@ function scan(): void {
     if (!app || (inSearch && (!image.closest("[role=gridcell]") || !libraryIds.has(app.appid)))) { badge?.remove(); continue; }
     const lines: { label: string; value: string }[] = [];
     const folders = (window as any).installFolderStore?.AllInstallFolders || [];
-    let accentColor = settings.accent_colors[installStatus(app)] || accentDefaults[installStatus(app)];
+    let accentColor = settings.accent_colors.unknown || accentDefaults.unknown;
     const installed = isInstalledLocally(app);
     const accentMode = installed ? settings.accent_installed_mode : settings.accent_uninstalled_mode;
     if (installed) {
@@ -191,8 +191,10 @@ function scan(): void {
         lines.push({ label: t("overlayDrive"), value: folder?.strUserLabel || folder?.strDriveName || library });
       }
     } else if (app.appid < 0x80000000) {
+      if (settings.required || accentMode === "dynamic") requestDetails(app.appid);
+      const status = installStatus(app, details.get(app.appid), folders);
+      accentColor = settings.accent_colors[status] || accentDefaults[status];
       if (settings.required) {
-        requestDetails(app.appid);
         const value = details.get(app.appid);
         if (value) lines.push({ label: t("overlayRequired"), value: formatSize(value) });
       }
@@ -282,7 +284,9 @@ export function startOverlay(initial: Settings): () => void {
   });
   loadCachedSizes();
   schedule();
+  let lastRefresh = Date.now();
   poll = window.setInterval(() => {
+    if (Date.now() - lastRefresh >= 30000) { lastRefresh = Date.now(); schedule(); }
     const path = window.location.pathname;
     if (path !== lastPath || !documentSeen) {
       lastPath = path;

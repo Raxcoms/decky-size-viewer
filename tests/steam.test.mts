@@ -9,10 +9,14 @@ test("only local installation data marks a title installed", () => {
   assert.equal(isInstalledLocally({ appid: 1 }), false);
 });
 
-test("install status uses Steam release and blocked states", async () => {
+test("install status checks whether a single mounted library has enough space", async () => {
   const { installStatus } = await import("../src/steam.ts");
-  assert.equal(installStatus({ appid: 1, display_status: 9 }), "installable");
-  assert.equal(installStatus({ appid: 1, BIsUnreleased: () => true }), "unavailable");
-  assert.equal(installStatus({ appid: 1, BIsAppBlocked: () => true }), "unavailable");
-  assert.equal(installStatus({ appid: 1 }), "unknown");
+  const app = { appid: 1, display_status: 9 };
+  assert.equal(installStatus(app, 100, [{ nFreeSpace: 99 }, { nFreeSpace: 99 }]), "unavailable");
+  assert.equal(installStatus(app, 100, [{ nFreeSpace: 99 }, { nFreeSpace: 100 }]), "installable");
+  assert.equal(installStatus(app, 100, [{ nFreeSpace: 500, bIsMounted: false }, { nFreeSpace: 50 }]), "unavailable");
+  assert.equal(installStatus(app, 100, [{ nFreeSpace: 50 }, {}]), "unknown");
+  assert.equal(installStatus(app, undefined, [{ nFreeSpace: 500 }]), "unknown");
+  assert.equal(installStatus(app, 100, []), "unknown");
+  assert.equal(installStatus({ ...app, BIsUnreleased: () => true }, 100, [{ nFreeSpace: 500 }]), "unavailable");
 });
