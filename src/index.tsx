@@ -49,7 +49,7 @@ function openColorPicker(picker: (close: () => void, restore: () => void) => Rea
       if (!target.isConnected) return;
       navigation?.TakeFocus();
       findNode(tree?.Root)?.BTakeFocus?.();
-      if (panel && scrollTop !== undefined) panel.scrollTop = scrollTop;
+      if (panel && scrollTop !== undefined) panel.scrollTo({ top: scrollTop, behavior: "instant" });
     });
   };
   showModal(<ColorPickerModal render={picker} restore={restoreFocus} />);
@@ -99,13 +99,7 @@ function Content() {
       restoringPanel = true;
       findNode(tree.Root)?.BTakeFocus?.();
       const panel = target.closest('[role="tabpanel"]');
-      if (panel) {
-        panel.scrollTop = pending.scroll;
-        const owner = target.ownerDocument.defaultView;
-        for (const delay of [150, 350, 600]) owner?.setTimeout(() => {
-          if (target.isConnected && target.classList.contains("gpfocus")) panel.scrollTop = pending.scroll;
-        }, delay);
-      }
+      if (panel) panel.scrollTo({ top: pending.scroll, behavior: "instant" });
       pendingFocus = undefined;
       target.ownerDocument.defaultView?.setTimeout(() => { restoringPanel = false; }, 700);
     });
