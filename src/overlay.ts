@@ -4,8 +4,8 @@ import { CachedValue, getEstimate, getInstalledSize, getSizeCache, InstalledSize
 import { getLocale, subscribeLocale, t } from "./i18n";
 import { isLibraryGridRoute, isLibrarySearchRoute } from "./library";
 import { formatSize as formatBytes } from "./size";
-import { isInstalledLocally, SteamApp } from "./steam";
-import { colorsFor, isSidePlacement } from "./styles";
+import { installStatus, isInstalledLocally, SteamApp } from "./steam";
+import { accentDefaults, colorsFor, diskColor, diskKey, folderForLibrary, isSidePlacement } from "./styles";
 
 const attribute = "data-size-viewer";
 const cache = new Map<number, { value: InstalledSize | null; time: number }>();
@@ -175,14 +175,17 @@ function scan(): void {
     let badge = root.querySelector<HTMLElement>(`[${attribute}]`);
     if (!app || (inSearch && (!image.closest("[role=gridcell]") || !libraryIds.has(app.appid)))) { badge?.remove(); continue; }
     const lines: { label: string; value: string }[] = [];
+    const folders = (window as any).installFolderStore?.AllInstallFolders || [];
+    let accentColor = settings.accent_colors[installStatus(app)] || accentDefaults[installStatus(app)];
     if (isInstalledLocally(app)) {
-      if (settings.installed || settings.disk) requestSize(app.appid);
+      if (settings.installed || settings.disk || settings.accent_mode === "dynamic") requestSize(app.appid);
       const value = cache.get(app.appid)?.value;
+      const folder = folderForLibrary(folders, value?.library);
+      const key = folder ? diskKey(folder) : "";
+      accentColor = key ? diskColor(key, folders, settings.disk_colors) : settings.accent_colors.unknown || accentDefaults.unknown;
       if (value && settings.installed) lines.push({ label: t(value.incomplete ? "overlayPartial" : "overlayInstalled"), value: formatSize(value.bytes) });
       if (value?.library && settings.disk) {
         const library = value.library;
-        const folders = (window as any).installFolderStore?.AllInstallFolders || [];
-        const folder = folders.find((item: any) => item.strFolderPath?.replace(/\/$/, "") === library.replace(/\/$/, ""));
         lines.push({ label: t("overlayDrive"), value: folder?.strUserLabel || folder?.strDriveName || library });
       }
     } else if (app.appid < 0x80000000) {
@@ -215,10 +218,11 @@ function scan(): void {
     const position = inSearch ? settings.landscape_position : settings.portrait_position;
     const side = isSidePlacement(position);
     const colors = colorsFor(settings.style, settings.style_colors);
-    const appearance = JSON.stringify([inSearch, position, settings.style, colors]);
+    const selectedAccent = settings.accent_mode === "hidden" ? "0" : `2px solid ${settings.accent_mode === "solid" ? colors.accent : accentColor}`;
+    const appearance = JSON.stringify([inSearch, position, settings.style, colors, selectedAccent]);
     if (badge.dataset.layout !== appearance) {
       badge.dataset.layout = appearance;
-      const accent = settings.style === "text" ? "0" : `2px solid ${colors.accent}`;
+      const accent = selectedAccent;
       Object.assign(badge.style, {
         top: position === "bottom" ? "auto" : "0", bottom: position === "bottom" ? "0" : "auto",
         left: position === "right" ? "auto" : "0", right: position === "right" ? "0" : "auto",

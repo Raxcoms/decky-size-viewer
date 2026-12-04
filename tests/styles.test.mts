@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { colorParts, colorRoles, colorsFor, isSidePlacement, styleDefaults } from "../src/styles.ts";
+import { colorParts, colorRoles, colorsFor, isSidePlacement, styleDefaults, accentDefaults, diskColor, disksFor, folderForLibrary } from "../src/styles.ts";
 
 test("styles keep their own colors and expose relevant controls", () => {
   const saved = { glass: { text: "hsla(120, 50%, 50%, 1)" } };
@@ -17,4 +17,14 @@ test("left and right use a vertical layout", () => {
   assert.equal(isSidePlacement("right"), true);
   assert.equal(isSidePlacement("top"), false);
   assert.equal(isSidePlacement("bottom"), false);
+});
+
+test("dynamic disk colors distinguish disks and match Steam library aliases", () => {
+  const folders = [{ strFolderPath: "/var/home/user/Steam", strDriveName: "/var/home" }, { strFolderPath: "/media/card", strDriveName: "/media/card", strUserLabel: "Card" }];
+  assert.equal(folderForLibrary(folders, "/home/user/Steam/")?.strDriveName, "/var/home");
+  assert.equal(disksFor(folders).length, 2);
+  assert.notEqual(diskColor("/var/home", folders, {}), diskColor("/media/card", folders, {}));
+  assert.notEqual(accentDefaults.installable, accentDefaults.unavailable);
+  assert.notEqual(accentDefaults.unknown, accentDefaults.unavailable);
+  assert.equal(diskColor("/var/home", folders, { "/var/home": "custom" }), "custom");
 });
