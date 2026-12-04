@@ -5,7 +5,7 @@ import { requiredSpaceUpdate } from "./requiredSpace";
 import { createSortFreshness } from "./sortRefresh";
 import { nextStaleIndex } from "./sortScheduler";
 import { isInstalledLocally, SteamApp } from "./steam";
-import { applySortMeasurement, beginMeasurement, overlayMeasurements, subscribeMeasurements } from "./overlay";
+import { applySortMeasurement, beginMeasurement, overlayMeasurements, snapshotRequiredMeasurement, subscribeMeasurements } from "./overlay";
 
 export interface LibraryApp extends SteamApp { display_name?: string }
 
@@ -119,7 +119,7 @@ export function createSortData(onChange: () => void, onFailure: (error: unknown)
         timer = undefined;
         const app = candidates[index++];
         const key = keyFor(app, mode);
-        const isCurrent = mode === "required" ? () => true : beginMeasurement(mode, app.appid, mode === "download" ? (app.has_native_linux_binaries ? "linux" : "windows") : "");
+        const isCurrent = mode === "required" ? snapshotRequiredMeasurement(app.appid) : beginMeasurement(mode, app.appid, mode === "download" ? (app.has_native_linux_binaries ? "linux" : "windows") : "");
         try {
           const value = mode === "disk" ? await getInstalledSize(app.appid)
             : mode === "download" ? await getEstimate(app.appid, app.has_native_linux_binaries ? "linux" : "windows")

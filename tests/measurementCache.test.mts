@@ -12,6 +12,15 @@ test("later requests supersede earlier measurements only for the same key", () =
   assert.equal(other(), true);
 });
 
+test("a newer required-space update invalidates an in-flight snapshot", () => {
+  const versions = createMeasurementVersions();
+  const before = versions.snapshot("required:42:");
+  assert.equal(before(), true);
+  versions.begin("required:42:");
+  assert.equal(before(), false);
+  assert.equal(versions.snapshot("required:42:")(), true);
+});
+
 test("late hydration cannot overwrite an authoritative unavailable result", () => {
   const cache = new Map([[42, { value: null as number | null, time: 10 }]]);
   hydrateMeasurement(cache, 42, 123);

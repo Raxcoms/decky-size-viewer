@@ -45,8 +45,12 @@ let compatibilityTimer: ReturnType<typeof setTimeout> | undefined;
 const measurementListeners = new Set<() => void>();
 const measurementVersions = createMeasurementVersions();
 
-export function beginMeasurement(mode: "disk" | "download", id: number, platform = ""): () => boolean {
+export function beginMeasurement(mode: "disk" | "download" | "required", id: number, platform = ""): () => boolean {
   return measurementVersions.begin(`${mode}:${id}:${platform}`);
+}
+
+export function snapshotRequiredMeasurement(id: number): () => boolean {
+  return measurementVersions.snapshot(`required:${id}:`);
 }
 
 export function subscribeMeasurements(listener: () => void): () => void {
@@ -66,6 +70,7 @@ export function applySortMeasurement(app: SteamApp, mode: "disk" | "download" | 
   if (!active) return false;
   let changed = false;
   if (mode === "required" && (typeof value === "number" || value === null)) {
+    beginMeasurement("required", app.appid);
     detailVersions.set(app.appid, (detailVersions.get(app.appid) || 0) + 1);
     changed = details.get(app.appid) !== value;
     details.set(app.appid, value);
@@ -126,6 +131,7 @@ function requestDetails(id: number): void {
       const bytes = requiredSpaceUpdate(value?.lDiskSpaceRequiredBytes);
       if (bytes === undefined) return;
       unavailable = bytes === null;
+      if (bytes !== null) beginMeasurement("required", id);
       if (bytes !== null && details.get(id) !== bytes) {
         details.set(id, bytes);
         measurementsChanged();
@@ -138,6 +144,7 @@ function requestDetails(id: number): void {
         subscription.unregister();
         subscriptions.delete(id);
         if (active && current === generation && unavailable && (detailVersions.get(id) || 0) === version) {
+          beginMeasurement("required", id);
           details.set(id, null);
           measurementsChanged();
           queueCache(`required:${id}`, null);

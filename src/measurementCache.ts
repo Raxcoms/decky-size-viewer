@@ -3,6 +3,10 @@ export interface Measurement<T> { value: T | null; time: number }
 export function createMeasurementVersions() {
   const versions = new Map<string, number>();
   return {
+    snapshot(key: string) {
+      const version = versions.get(key) || 0;
+      return () => (versions.get(key) || 0) === version;
+    },
     begin(key: string) {
       const version = (versions.get(key) || 0) + 1;
       versions.set(key, version);
