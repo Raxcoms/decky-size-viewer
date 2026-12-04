@@ -14,9 +14,10 @@ if plugin_dir not in sys.path:
 from size_viewer.storage import installed_size
 from size_viewer.appinfo import AppInfo
 from size_viewer.cache import SizeCache
+from size_viewer.appearance import STYLES, ROLES, valid_color, valid_style_colors
 
 
-DEFAULTS = {"installed": True, "disk": True, "required": True, "download": True}
+DEFAULTS = {"installed": True, "disk": True, "required": True, "download": True, "style": "classic", "style_colors": {}}
 
 
 class Plugin:
@@ -34,24 +35,45 @@ class Plugin:
         path = Path(decky.DECKY_PLUGIN_SETTINGS_DIR) / "settings.json"
         try:
             saved = json.loads(path.read_text(encoding="utf-8"))
-            self.settings.update({key: saved[key] for key in DEFAULTS if isinstance(saved.get(key), bool)})
+            self.settings.update({key: saved[key] for key in ("installed", "disk", "required", "download") if isinstance(saved.get(key), bool)})
+            if isinstance(saved.get("style"), str) and saved["style"] in STYLES:
+                self.settings["style"] = saved["style"]
+            self.settings["style_colors"] = valid_style_colors(saved.get("style_colors"))
         except (OSError, ValueError, AttributeError):
             pass
 
     async def get_settings(self):
         return self.settings.copy()
 
-    async def set_setting(self, key: str, value: bool):
-        if key not in DEFAULTS or not isinstance(value, bool):
+    async def set_setting(self, key: str, value):
+        if not ((key in ("installed", "disk", "required", "download") and type(value) is bool) or (key == "style" and isinstance(value, str) and value in STYLES)):
             raise ValueError("Invalid setting")
         async with self.lock:
-            settings = {**self.settings, key: value}
-            path = Path(decky.DECKY_PLUGIN_SETTINGS_DIR) / "settings.json"
-            path.parent.mkdir(parents=True, exist_ok=True)
-            temporary = path.with_suffix(".tmp")
-            temporary.write_text(json.dumps(settings), encoding="utf-8")
-            os.replace(temporary, path)
-            self.settings = settings
+            return self._save_settings({**self.settings, key: value})
+
+    async def set_style_color(self, style: str, role: str, color: str):
+        if style not in STYLES or role not in ROLES or not valid_color(color):
+            raise ValueError("Invalid style color")
+        async with self.lock:
+            colors = {**self.settings["style_colors"]}
+            colors[style] = {**colors.get(style, {}), role: color}
+            return self._save_settings({**self.settings, "style_colors": colors})
+
+    async def reset_style_colors(self, style: str):
+        if style not in STYLES:
+            raise ValueError("Invalid style")
+        async with self.lock:
+            colors = {**self.settings["style_colors"]}
+            colors.pop(style, None)
+            return self._save_settings({**self.settings, "style_colors": colors})
+
+    def _save_settings(self, settings):
+        path = Path(decky.DECKY_PLUGIN_SETTINGS_DIR) / "settings.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_suffix(".tmp")
+        temporary.write_text(json.dumps(settings), encoding="utf-8")
+        os.replace(temporary, path)
+        self.settings = settings
         return self.settings.copy()
 
     async def get_installed_size(self, app_id: int):

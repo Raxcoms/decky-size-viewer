@@ -1,0 +1,21 @@
+"""Validate saved appearance settings."""
+
+import re
+
+STYLES = {"classic", "material", "glass", "text", "solid"}
+ROLES = {"background", "text", "accent"}
+COLOR = re.compile(r"^hsla\((\d+(?:\.\d+)?), (\d+(?:\.\d+)?)%, (\d+(?:\.\d+)?)%, (\d+(?:\.\d+)?)\)$")
+
+
+def valid_color(value):
+    if not isinstance(value, str):
+        return False
+    match = COLOR.fullmatch(value)
+    return bool(match and all(0 <= float(v) <= limit for v, limit in zip(match.groups(), (360, 100, 100, 1))))
+
+
+def valid_style_colors(value):
+    if not isinstance(value, dict):
+        return {}
+    return {style: {role: color for role, color in roles.items() if role in ROLES and valid_color(color)}
+            for style, roles in value.items() if style in STYLES and isinstance(roles, dict)}
