@@ -40,6 +40,7 @@ export function startLibrarySorting(): () => void {
     const wrapped = (...args: any[]) => {
       const jsx = (window as any).SP_JSX;
       if (!active || !jsx?.jsx) return original(...args);
+      // Steam creates the sort menu synchronously; restore the renderer before returning.
       const previous = jsx.jsx;
       const intercept = (type: any, props: any, ...rest: any[]) => {
         const options = props?.rgOptions;
@@ -93,7 +94,7 @@ export function startLibrarySorting(): () => void {
       React.useSyncExternalStore(subscribe, () => revision);
       const current = active ? mode : undefined;
       const apps = Array.isArray(props.appOverviews) ? props.appOverviews as LibraryApp[] : [];
-      const appKey = apps.map((app) => app.appid).join(",");
+      const appKey = apps.map((app) => `${app.appid}:${app.local_per_client_data?.installed === true}:${app.has_native_linux_binaries === true}`).join(",");
       React.useEffect(() => data.start(apps, current), [appKey, current]);
       const refs = React.useRef(new Map<string, { section: React.RefObject<any>; items: React.RefObject<any> }>());
       const tree = original(props);
@@ -147,19 +148,26 @@ export function startLibrarySorting(): () => void {
     return mapChildren(tree, (element) => {
       const tabs = element.props?.tabs;
       if (!Array.isArray(tabs) || typeof element.props.showSortingContextMenu !== "function") return element;
-      const mapped = tabs.map((tab: any) => ({ ...tab, content: wrapTab(tab.content) }));
-      return React.cloneElement(element, { ...element.props, tabs: mapped, showSortingContextMenu: menu(element.props.showSortingContextMenu) });
+      const mapped = tabs.map((tab: any) => ({ ...tab, content: wrapTab(tab.content),
+        footer: typeof tab.footer?.onOptionsButton === "function"
+          ? { ...tab.footer, onOptionsButton: menu(tab.footer.onOptionsButton) } : tab.footer }));
+      const below = element.props.belowHeaderTabsContent;
+      const belowMenu = below?.props?.showSortingContextMenu;
+      const belowHeaderTabsContent = React.isValidElement(below) && typeof belowMenu === "function"
+        ? React.cloneElement(below as React.ReactElement<any>, { showSortingContextMenu: menu(belowMenu) }) : below;
+      return React.cloneElement(element, { ...element.props, tabs: mapped, belowHeaderTabsContent,
+        showSortingContextMenu: menu(element.props.showSortingContextMenu) });
     });
   }
 
-  const patches: Patch[] = [];
+  const patches: WeakRef<Patch>[] = [];
   const patchedRoutes = new WeakSet<object>();
   const routePatch = routerHook.addPatch("/library", (route: any) => {
     if (!active || typeof route.children?.type !== "function" || patchedRoutes.has(route.children)) return route;
     patchedRoutes.add(route.children);
-    patches.push(afterPatch(route.children, "type", (_args, outer: any) => {
+    patches.push(new WeakRef(afterPatch(route.children, "type", (_args, outer: any) => {
       if (!active || typeof outer?.type !== "function") return outer;
-      patches.push(afterPatch(outer, "type", (_innerArgs, inner: any) => {
+      patches.push(new WeakRef(afterPatch(outer, "type", (_innerArgs, inner: any) => {
         if (!active || typeof inner?.type?.type !== "function") return inner;
         let Wrapped = memoTypes.get(inner.type);
         if (!Wrapped) {
@@ -171,15 +179,18 @@ export function startLibrarySorting(): () => void {
           memoTypes.set(inner.type, Wrapped);
         }
         return React.createElement(Wrapped, { ...inner.props, key: inner.key });
-      }));
+      })));
       return outer;
-    }));
+    })));
     return route;
   });
   return () => {
     active = false;
     routerHook.removePatch("/library", routePatch);
-    for (const patch of patches.reverse()) { try { if (!patch.hasUnpatched) patch.unpatch(); } catch (error) { console.error(error); } }
+    for (const reference of patches.reverse()) {
+      const patch = reference.deref();
+      try { if (patch && !patch.hasUnpatched) patch.unpatch(); } catch (error) { console.error(error); }
+    }
     data.stop();
     if (notifyTimer !== undefined) clearTimeout(notifyTimer);
     listeners.clear();
