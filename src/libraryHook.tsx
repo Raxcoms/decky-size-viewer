@@ -161,13 +161,17 @@ export function startLibrarySorting(): () => void {
   }
 
   const patches: WeakRef<Patch>[] = [];
-  const patchedRoutes = new WeakSet<object>();
+  const routeElements = new WeakMap<object, React.ReactElement>();
   const routePatch = routerHook.addPatch("/library", (route: any) => {
-    if (!active || typeof route.children?.type !== "function" || patchedRoutes.has(route.children)) return route;
-    patchedRoutes.add(route.children);
-    patches.push(new WeakRef(afterPatch(route.children, "type", (_args, outer: any) => {
+    if (!active || typeof route.children?.type !== "function") return route;
+    const existing = routeElements.get(route.children);
+    if (existing) return { ...route, children: existing };
+    const child = React.cloneElement(route.children) as React.ReactElement;
+    routeElements.set(route.children, child);
+    patches.push(new WeakRef(afterPatch(child, "type", (_args, outer: any) => {
       if (!active || typeof outer?.type !== "function") return outer;
-      patches.push(new WeakRef(afterPatch(outer, "type", (_innerArgs, inner: any) => {
+      const copy = React.cloneElement(outer);
+      patches.push(new WeakRef(afterPatch(copy, "type", (_innerArgs, inner: any) => {
         if (!active || typeof inner?.type?.type !== "function") return inner;
         let Wrapped = memoTypes.get(inner.type);
         if (!Wrapped) {
@@ -180,9 +184,9 @@ export function startLibrarySorting(): () => void {
         }
         return React.createElement(Wrapped, { ...inner.props, key: inner.key });
       })));
-      return outer;
+      return copy;
     })));
-    return route;
+    return { ...route, children: child };
   });
   return () => {
     active = false;
