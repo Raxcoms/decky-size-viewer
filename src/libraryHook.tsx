@@ -6,10 +6,12 @@ import { createSortData, LibraryApp } from "./sortData";
 import { diskKey, folderForLibrary } from "./styles";
 import { getLocale, t } from "./i18n";
 import { createFeatureGuard } from "./featureGuard";
+import { nativeSortValue, restoredCustomSort } from "./sortSelection";
 
 const storageKey = "size-viewer-library-sort";
 const choices: LibrarySort[] = ["download", "required", "disk"];
 const prefix = "size-viewer:";
+const nativeSortKey = "size-viewer-native-sort";
 
 export function startLibrarySorting(onFailure: (error: unknown) => void): () => void {
   let active = true;
@@ -21,7 +23,10 @@ export function startLibrarySorting(onFailure: (error: unknown) => void): () => 
     notifyTimer = setTimeout(() => { notifyTimer = undefined; revision++; listeners.forEach((listener) => listener()); }, 500);
   };
   const initial = localStorage.getItem(storageKey);
-  let mode: LibrarySort | undefined = choices.find((choice) => choice === initial);
+  const nativeSort = () => nativeSortValue(localStorage.getItem("AppGridDisplaySettings"));
+  let mode: LibrarySort | undefined = restoredCustomSort(choices.find((choice) => choice === initial), localStorage.getItem(nativeSortKey), nativeSort());
+  if (initial && !mode) { localStorage.removeItem(storageKey); localStorage.removeItem(nativeSortKey); }
+  else if (mode && localStorage.getItem(nativeSortKey) === null && nativeSort() !== null) localStorage.setItem(nativeSortKey, nativeSort()!);
   const guard = createFeatureGuard((error) => {
     mode = undefined;
     try { data.start([], undefined); } catch (cleanupError) { console.error(cleanupError); }
@@ -35,7 +40,14 @@ export function startLibrarySorting(onFailure: (error: unknown) => void): () => 
   const data = createSortData(notify, (error) => guard.fail(error));
   const setMode = (value?: LibrarySort) => {
     mode = value;
-    if (value) localStorage.setItem(storageKey, value); else localStorage.removeItem(storageKey);
+    if (value) {
+      localStorage.setItem(storageKey, value);
+      const native = nativeSort();
+      if (native !== null) localStorage.setItem(nativeSortKey, native);
+    } else {
+      localStorage.removeItem(storageKey);
+      localStorage.removeItem(nativeSortKey);
+    }
     if (!value) data.start([], undefined);
     notify();
   };
