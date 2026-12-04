@@ -227,12 +227,12 @@ function scan(): void {
         borderTop: position === "top" ? accent : "0", borderBottom: position === "bottom" ? accent : "0",
         borderLeft: position === "left" ? accent : "0", borderRight: position === "right" ? accent : "0",
         flexDirection: side ? "column" : "row", flexWrap: side ? "nowrap" : "wrap",
-        justifyContent: side ? "center" : "normal", gap: side ? "6px" : "4px 5px",
+        justifyContent: side ? "center" : "normal", gap: side ? "10px" : "4px 5px",
         textAlign: position === "right" ? "right" : "left",
         background: settings.style === "text" ? "transparent" : colors.background,
         color: colors.text,
         backdropFilter: settings.style === "glass" ? "blur(6px)" : "none",
-        borderRadius: settings.style === "material" ? "5px" : "0",
+        borderRadius: "0",
         boxShadow: settings.style === "text" ? "none" : settings.style === "glass" ? "0 2px 8px rgba(0,0,0,.25)" : "0 2px 6px rgba(0,0,0,.35)",
       });
     }
