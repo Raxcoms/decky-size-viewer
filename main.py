@@ -54,6 +54,9 @@ class Plugin:
                     "background": "hsla(0, 0%, 0%, 1)", "text": "hsla(0, 0%, 100%, 1)",
                     "accent": "hsla(45, 100%, 55%, 1)", **solid,
                 }
+            for style, colors in self.settings["style_colors"].items():
+                if colors and style not in self.settings["advanced_colors"]:
+                    self.settings["advanced_colors"][style] = True
             for key in ("accent_installed_mode", "accent_uninstalled_mode"):
                 mode = saved.get(key, saved.get("accent_mode"))
                 if isinstance(mode, str) and mode in ACCENT_MODES:
@@ -85,7 +88,8 @@ class Plugin:
         async with self.lock:
             colors = {**self.settings["style_colors"]}
             colors[style] = {**colors.get(style, {}), role: color}
-            return self._save_settings({**self.settings, "style_colors": colors})
+            advanced = {**self.settings["advanced_colors"], style: True}
+            return self._save_settings({**self.settings, "style_colors": colors, "advanced_colors": advanced})
 
     async def set_accent_color(self, status: str, key: str, color: str):
         if not valid_color(color) or not isinstance(key, str) or not key or len(key) > 1024 or not (status == "disk" or (status in ACCENT_STATUSES and key == status)):
