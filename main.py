@@ -42,6 +42,14 @@ class Plugin:
                 if isinstance(saved.get(key), str) and saved[key] in PLACEMENTS:
                     self.settings[key] = saved[key]
             self.settings["style_colors"] = valid_style_colors(saved.get("style_colors"))
+            if saved.get("style") == "solid" and "classic" not in self.settings["style_colors"]:
+                old_colors = saved.get("style_colors")
+                old_colors = old_colors.get("solid", {}) if isinstance(old_colors, dict) else {}
+                solid = valid_style_colors({"classic": old_colors}).get("classic", {})
+                self.settings["style_colors"]["classic"] = {
+                    "background": "hsla(0, 0%, 0%, 1)", "text": "hsla(0, 0%, 100%, 1)",
+                    "accent": "hsla(45, 100%, 55%, 1)", **solid,
+                }
             for key in ("accent_installed_mode", "accent_uninstalled_mode"):
                 mode = saved.get(key, saved.get("accent_mode"))
                 if isinstance(mode, str) and mode in ACCENT_MODES:
