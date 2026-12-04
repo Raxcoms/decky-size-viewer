@@ -10,6 +10,7 @@ import { ColorPicker } from "./ColorPicker";
 import { AccentMode, AccentStatus, accentDefaults, accentModes, ColorRole, colorParts, colorRoles, colorsFor, diskColor, disksFor, OverlayStyle, Placement, placementOptions, styleOptions } from "./styles";
 
 let pendingFocus: { id: string; scroll: number } | undefined;
+let restoringPanel = false;
 
 function ColorPickerModal({ render, restore, closeModal }: {
   render: (close: () => void, restore: () => void) => React.ReactNode;
@@ -94,7 +95,8 @@ function Content() {
       return undefined;
     };
     target.ownerDocument.defaultView?.requestAnimationFrame(() => {
-      if (pendingFocus !== pending || !target.isConnected) return;
+      if (pendingFocus !== pending || !target.isConnected || !tree?.IsActiveFocusNavTree?.()) return;
+      restoringPanel = true;
       findNode(tree.Root)?.BTakeFocus?.();
       const panel = target.closest('[role="tabpanel"]');
       if (panel) {
@@ -105,6 +107,7 @@ function Content() {
         }, delay);
       }
       pendingFocus = undefined;
+      target.ownerDocument.defaultView?.setTimeout(() => { restoringPanel = false; }, 700);
     });
   });
   const change = (key: "installed" | "disk" | "required" | "download" | "style" | "portrait_position" | "landscape_position" | "accent_installed_mode" | "accent_uninstalled_mode" | "accent_thickness", value: boolean | number | OverlayStyle | Placement | AccentMode) => {
@@ -133,7 +136,9 @@ function Content() {
     <div onFocusCapture={(event) => {
       const panel = event.currentTarget.closest('[role="tabpanel"]');
       // Steam scrolls to the control and can leave the section heading clipped.
-      if (panel) requestAnimationFrame(() => panel.scrollTo({ top: 0, behavior: "auto" }));
+      if (panel && !pendingFocus && !restoringPanel) requestAnimationFrame(() => {
+        if (!pendingFocus && !restoringPanel) panel.scrollTo({ top: 0, behavior: "auto" });
+      });
     }}><PanelSectionRow><ToggleField label={t("installedSize")} description={t("installedDescription")} checked={settings.installed} onChange={(value) => change("installed", value)} /></PanelSectionRow></div>
     <PanelSectionRow><ToggleField label={t("libraryLocation")} checked={settings.disk} onChange={(value) => change("disk", value)} /></PanelSectionRow>
   </PanelSection>
