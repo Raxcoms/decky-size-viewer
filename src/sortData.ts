@@ -12,6 +12,7 @@ export function createSortData(onChange: () => void, onFailure: (error: unknown)
   const values = new Map<string, CachedValue>();
   const checked = new Map<string, number>();
   const unavailableRequired = new Set<number>();
+  const invalidatedRequired = new Set<number>();
   const writer = createCacheWriter<CachedValue>(putSizeCache, console.error, 5000);
   let generation = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -22,7 +23,10 @@ export function createSortData(onChange: () => void, onFailure: (error: unknown)
   let active = true;
   const unsubscribe = subscribeMeasurements(() => {
     for (const id of unavailableRequired) {
-      if (typeof overlayMeasurements({ appid: id }).required === "number") unavailableRequired.delete(id);
+      if (typeof overlayMeasurements({ appid: id }).required === "number") {
+        unavailableRequired.delete(id);
+        invalidatedRequired.delete(id);
+      }
     }
     onChange();
   });
@@ -112,11 +116,14 @@ export function createSortData(onChange: () => void, onFailure: (error: unknown)
           if (active && token === generation) {
             checked.set(key, Date.now());
             if (value !== undefined && (value !== null || mode === "required")) {
-              if (mode === "required") {
-                if (value === null) unavailableRequired.add(app.appid); else unavailableRequired.delete(app.appid);
+              const invalidate = mode === "required" && value === null;
+              if (mode === "required" && !invalidate) {
+                unavailableRequired.delete(app.appid);
+                invalidatedRequired.delete(app.appid);
               }
               record(key, value);
               applySortMeasurement(app, mode, value);
+              if (invalidate) { unavailableRequired.add(app.appid); invalidatedRequired.add(app.appid); }
             }
           }
         } catch (error) {
@@ -134,7 +141,7 @@ export function createSortData(onChange: () => void, onFailure: (error: unknown)
     const live = overlayMeasurements(app);
     const size = preferLive(live.installed, values.get(`installed:${app.appid}`));
     const download = preferLive(live.download, values.get(keyFor(app, "download")));
-    const required = unavailableRequired.has(app.appid) ? null : preferLive(live.required, values.get(`required:${app.appid}`));
+    const required = invalidatedRequired.has(app.appid) ? null : preferLive(live.required, values.get(`required:${app.appid}`));
     return { appid: app.appid, name: app.display_name || "", installed,
       installedBytes: size && typeof size === "object" && "bytes" in size ? size.bytes : undefined,
       library: size && typeof size === "object" && "library" in size ? size.library : null,
