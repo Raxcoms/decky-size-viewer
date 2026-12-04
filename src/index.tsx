@@ -1,6 +1,6 @@
 import { definePlugin } from "@decky/api";
-import { ButtonItem, DropdownItem, PanelSection, PanelSectionRow, SliderField, ToggleField, showModal, staticClasses } from "@decky/ui";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { ButtonItem, DropdownItem, Focusable, PanelSection, PanelSectionRow, SliderField, ToggleField, showModal, staticClasses } from "@decky/ui";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { defaults, getSettings, resetStyleColors, Settings, setSetting, setStyleColor, setAccentColor, setAdvancedColors } from "./api";
 import { startOverlay, updateSettings } from "./overlay";
 import { getLocale, startLocale, subscribeLocale, t } from "./i18n";
@@ -15,7 +15,10 @@ function ColorPickerModal({ render, restore, closeModal }: {
   return <>{render(() => { closeModal?.(); restore(); }, restore)}</>;
 }
 
-function openColorPicker(picker: (close: () => void, restore: () => void) => React.ReactNode, event: MouseEvent) {
+type NavigationHandle = { TakeFocus: () => boolean };
+const Navigation = Focusable as React.ComponentType<React.ComponentProps<typeof Focusable> & { navRef?: React.Ref<NavigationHandle> }>;
+
+function openColorPicker(picker: (close: () => void, restore: () => void) => React.ReactNode, event: MouseEvent, navigation: React.RefObject<NavigationHandle | null>) {
   const target = event.currentTarget as Element;
   const panel = target.closest('[role="tabpanel"]');
   const scrollTop = panel?.scrollTop;
@@ -37,8 +40,9 @@ function openColorPicker(picker: (close: () => void, restore: () => void) => Rea
     if (restoring) return;
     restoring = true;
     target.ownerDocument.defaultView?.requestAnimationFrame(() => {
-      if (!target.isConnected || !tree?.IsActiveFocusNavTree?.()) return;
-      findNode(tree.Root)?.BTakeFocus?.();
+      if (!target.isConnected) return;
+      navigation.current?.TakeFocus();
+      findNode(tree?.Root)?.BTakeFocus?.();
       if (panel && scrollTop !== undefined) panel.scrollTop = scrollTop;
     });
   };
@@ -49,6 +53,7 @@ function openColorPicker(picker: (close: () => void, restore: () => void) => Rea
 function Content() {
   useSyncExternalStore(subscribeLocale, getLocale);
   const [settings, setSettings] = useState<Settings>(defaults);
+  const navigation = useRef<NavigationHandle>(null);
   const advanced = settings.advanced_colors[settings.style] ?? false;
   useEffect(() => { void getSettings().then(setSettings).catch(console.error); }, []);
   const change = (key: "installed" | "disk" | "required" | "download" | "style" | "portrait_position" | "landscape_position" | "accent_installed_mode" | "accent_uninstalled_mode" | "accent_thickness", value: boolean | number | OverlayStyle | Placement | AccentMode) => {
@@ -61,17 +66,17 @@ function Content() {
     const labels = { background: "backgroundColor", text: "textColor", accent: "accentColor" } as const;
     openColorPicker((close, restore) => <ColorPicker onDismiss={restore} closeModal={close} title={t(labels[role])}
       initial={[h, saturation, lightness, alpha]}
-      onConfirm={(color) => void setStyleColor(style, role, color).then(apply).catch(console.error)} />, event);
+      onConfirm={(color) => void setStyleColor(style, role, color).then(apply).catch(console.error)} />, event, navigation);
   };
   const folders = (window as any).installFolderStore?.AllInstallFolders || [];
   const disks = disksFor(folders);
   const chooseAccent = (status: AccentStatus | "disk", key: string, label: string, color: string, event: MouseEvent) => {
     openColorPicker((close, restore) => <ColorPicker onDismiss={restore} closeModal={close} title={label}
-      initial={colorParts(color)} onConfirm={(value) => void setAccentColor(status, key, value).then(apply).catch(console.error)} />, event);
+      initial={colorParts(color)} onConfirm={(value) => void setAccentColor(status, key, value).then(apply).catch(console.error)} />, event, navigation);
   };
   const colors = colorsFor(settings.style, settings.style_colors);
   const labels = { background: "backgroundColor", text: "textColor", accent: "accentColor" } as const;
-  return <div className="size-viewer-panel">
+  return <Navigation navRef={navigation} flow-children="column" className="size-viewer-panel">
   <style>{`.size-viewer-panel > div > div:first-child > div { color: #8b929a; }`}</style>
   <PanelSection title={t("installedTitles")}>
     <div onFocusCapture={(event) => {
@@ -139,7 +144,7 @@ function Content() {
     })}
     <PanelSectionRow><ButtonItem layout="below" onClick={() => void resetStyleColors(settings.style).then(apply).catch(console.error)}>{t("resetStyle")}</ButtonItem></PanelSectionRow>
   </PanelSection>
-  </div>;
+  </Navigation>;
 }
 
 export default definePlugin(() => {
