@@ -1,3 +1,4 @@
+import { hydrateMeasurement, recordMeasurementFailure } from "./measurementCache";
 import { createWorkQueue } from "./workQueue";
 import { requiredSpaceUpdate } from "./requiredSpace";
 import { createCacheWriter } from "./cacheWriter";
@@ -52,11 +53,11 @@ function loadCachedSizes(): void {
       if (!Number.isInteger(id) || id <= 0) continue;
       if (kind === "required" && typeof value === "number" && value > 0 && !details.has(id)) {
         details.set(id, value);
-      } else if (kind === "installed" && typeof value === "object" && value && "bytes" in value && !cache.get(id)?.value) {
-        cache.set(id, { value, time: 0 });
+      } else if (kind === "installed" && typeof value === "object" && value && "bytes" in value) {
+        hydrateMeasurement(cache, id, value);
       } else if ((kind === "download" || kind === "download-linux") && typeof value === "object" && value && "download" in value) {
         const estimateKey = `${id}:${kind === "download-linux" ? "linux" : "windows"}`;
-        if (!estimates.get(estimateKey)?.value) estimates.set(estimateKey, { value, time: 0 });
+        hydrateMeasurement(estimates, estimateKey, value);
       }
     }
     schedule();
@@ -116,7 +117,7 @@ function requestEstimate(id: number, platform: string): void {
     }
   }).catch((error) => {
     console.error("Size Viewer estimate failed", error);
-    if (active && current === generation) { estimates.set(key, { value: null, time: Date.now() }); queueCache(`${platform === "linux" ? "download-linux" : "download"}:${id}`, null); }
+    if (active && current === generation) recordMeasurementFailure(estimates, key, Date.now());
   }).finally(() => { if (current === generation) { estimatesPending.delete(key); if (active) schedule(); } });
 }
 
@@ -133,7 +134,7 @@ function requestSize(id: number): void {
       queueCache(`installed:${id}`, value);
     } catch (error) {
       console.error("Size Viewer storage scan failed", error);
-      if (active && current === generation) { cache.set(id, { value: null, time: Date.now() }); queueCache(`installed:${id}`, null); }
+      if (active && current === generation) recordMeasurementFailure(cache, id, Date.now());
     } finally {
       if (current === generation) { pending.delete(id); if (active) schedule(); }
     }
