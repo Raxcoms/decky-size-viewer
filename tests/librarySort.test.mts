@@ -1,0 +1,29 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { groupGames, type SortableGame } from "../src/librarySort.ts";
+
+const gib = 1024 ** 3;
+const games: SortableGame[] = [
+  { appid: 1, name: "Alpha", installed: false, download: 22 * gib, required: 110 * gib },
+  { appid: 2, name: "Beta", installed: false, download: 55 * gib },
+  { appid: 3, name: "Gamma", installed: true, library: "/disk/b", installedBytes: 4 * gib },
+  { appid: 4, name: "Delta", installed: true, library: "/disk/a", installedBytes: 2 * gib },
+  { appid: 5, name: "Epsilon", installed: true, library: "/disk/b", installedBytes: 12 * gib },
+  { appid: 6, name: "Zeta", installed: true },
+  { appid: 7, name: "Eta", installed: false },
+];
+
+test("groups download and required space independently, placing unknown values last", () => {
+  assert.deepEqual(groupGames(games, "download").map((s) => [s.key, s.games.map((g) => g.appid)]), [
+    ["over50", [2]], ["over20", [1]], ["unknown", [7]], ["installed", [4, 5, 3, 6]],
+  ]);
+  assert.deepEqual(groupGames(games, "required").slice(0, 2).map((s) => [s.key, s.games.map((g) => g.appid)]), [
+    ["over100", [1]], ["unknown", [2, 7]],
+  ]);
+});
+
+test("groups installed titles by library and sorts each by measured size", () => {
+  assert.deepEqual(groupGames(games, "disk").map((s) => [s.key, s.games.map((g) => g.appid)]), [
+    ["disk:/disk/a", [4]], ["disk:/disk/b", [5, 3]], ["unknown", [6]], ["uninstalled", [1, 2, 7]],
+  ]);
+});
