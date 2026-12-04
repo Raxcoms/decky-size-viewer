@@ -55,6 +55,7 @@ export function startLibrarySorting(onFailure: (error: unknown) => void): () => 
   const gridTypes = new WeakMap<Function, React.ComponentType<any>>();
   const menuHandlers = new WeakMap<Function, Function>();
   const tabTypes = new WeakMap<Function, React.ComponentType<any>>();
+  const collectionTypes = new WeakMap<Function, React.ComponentType<any>>();
   const memoTypes = new WeakMap<object, any>();
 
   function menu(original: Function): Function {
@@ -193,6 +194,26 @@ export function startLibrarySorting(onFailure: (error: unknown) => void): () => 
     return React.createElement(Wrapped, { ...element.props, showSortingContextMenu: typeof show === "function" ? menu(show) : show, key: element.key });
   }
 
+  function wrapCollection(element: any): any {
+    if (typeof element?.type !== "function" || !element.props?.collectionid) return element;
+    const original = element.type;
+    let Wrapped = collectionTypes.get(original);
+    if (!Wrapped) {
+      Wrapped = (props: any) => {
+        const result = original(props);
+        if (!active || guard.failed) return result;
+        return guard.run(() => mapChildren(result, (child) => {
+          if (child.props?.collection) return wrapTab(child);
+          if (child.props?.collectionid && child.type !== original) return wrapCollection(child);
+          return child;
+        }), () => result);
+      };
+      collectionTypes.set(original, Wrapped);
+    }
+    const show = element.props.showSortingContextMenu;
+    return React.createElement(Wrapped, { ...element.props, showSortingContextMenu: typeof show === "function" ? menu(show) : show, key: element.key });
+  }
+
   function wrapTabs(tree: any): any {
     if (!tree) return tree;
     let matched = false;
@@ -203,7 +224,7 @@ export function startLibrarySorting(onFailure: (error: unknown) => void): () => 
       let candidates = 0;
       let wrapped = 0;
       const mapped = tabs.map((tab: any) => {
-        const content = wrapTab(tab.content);
+        const content = tab.content?.props?.collectionid ? wrapCollection(tab.content) : wrapTab(tab.content);
         if (typeof tab.content?.type === "function" && tab.content?.props?.collection) {
           candidates++;
           if (content !== tab.content) wrapped++;
