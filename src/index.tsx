@@ -47,7 +47,7 @@ function Content() {
     <PanelSectionRow><ToggleField label={t("advancedColors")} checked={advanced} onChange={setAdvanced} /></PanelSectionRow>
     {advanced && colorRoles(settings.style).map((role) => <PanelSectionRow key={role}>
       <ButtonItem layout="below" onClick={() => chooseColor(role)}>
-        <span style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
+        <span style={{ display: "flex", alignItems: "center", justifyContent: "flex-start", gap: 8 }}>
           <span style={{ display: "inline-block", width: 18, height: 18, flexShrink: 0, background: colors[role], border: "1px solid #aaa", borderRadius: 3 }} />
           {t(labels[role])}
         </span>
