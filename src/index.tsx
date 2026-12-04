@@ -1,9 +1,10 @@
 import { definePlugin } from "@decky/api";
-import { ButtonItem, ColorPickerModal, DropdownItem, PanelSection, PanelSectionRow, ToggleField, showModal, staticClasses } from "@decky/ui";
+import { ButtonItem, DropdownItem, PanelSection, PanelSectionRow, ToggleField, showModal, staticClasses } from "@decky/ui";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { defaults, getSettings, resetStyleColors, Settings, setSetting, setStyleColor } from "./api";
 import { startOverlay, updateSettings } from "./overlay";
 import { getLocale, startLocale, subscribeLocale, t } from "./i18n";
+import { ColorPicker } from "./ColorPicker";
 import { ColorRole, colorParts, colorRoles, colorsFor, OverlayStyle, Placement, placementOptions, styleOptions } from "./styles";
 
 function Content() {
@@ -19,8 +20,8 @@ function Content() {
     const style = settings.style;
     const [h, saturation, lightness, alpha] = colorParts(colorsFor(style, settings.style_colors)[role]);
     const labels = { background: "backgroundColor", text: "textColor", accent: "accentColor" } as const;
-    const modal = showModal(<ColorPickerModal closeModal={() => modal.Close()} title={t(labels[role])}
-      defaultH={h} defaultS={saturation} defaultL={lightness} defaultA={alpha}
+    const modal = showModal(<ColorPicker closeModal={() => modal.Close()} title={t(labels[role])}
+      initial={[h, saturation, lightness, alpha]}
       onConfirm={(color) => void setStyleColor(style, role, color).then(apply).catch(console.error)} />);
   };
   const colors = colorsFor(settings.style, settings.style_colors);
