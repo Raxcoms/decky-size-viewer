@@ -1,5 +1,5 @@
-export function createWorkQueue(delay: number) {
-  const items: { run: () => Promise<void>; cancel: () => void }[] = [];
+export function createWorkQueue<K>(delay: number) {
+  const items: { key: K; run: () => Promise<void>; cancel: () => void }[] = [];
   let running = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const next = () => {
@@ -13,7 +13,14 @@ export function createWorkQueue(delay: number) {
     }, delay);
   };
   return {
-    add(run: () => Promise<void>, cancel: () => void) { items.push({ run, cancel }); next(); },
+    add(key: K, run: () => Promise<void>, cancel: () => void) { items.push({ key, run, cancel }); next(); },
+    retain(keys: ReadonlySet<K>) {
+      for (let index = items.length - 1; index >= 0; index--) {
+        if (!keys.has(items[index].key)) items.splice(index, 1)[0].cancel();
+      }
+      if (!items.length && timer !== undefined) { clearTimeout(timer); timer = undefined; }
+      next();
+    },
     clear() {
       if (timer !== undefined) clearTimeout(timer);
       timer = undefined;

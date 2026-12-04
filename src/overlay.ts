@@ -14,7 +14,7 @@ import { accentDefaults, colorsFor, diskColor, diskKey, folderForLibrary, isSide
 const attribute = "data-size-viewer";
 const cache = new Map<number, { value: InstalledSize | null; time: number }>();
 const pending = new Set<number>();
-const sizeQueue = createWorkQueue(300);
+const sizeQueue = createWorkQueue<number>(300);
 const estimates = new Map<string, { value: { download: number } | null; time: number }>();
 const estimatesPending = new Set<string>();
 const details = new Map<number, number | null>();
@@ -125,7 +125,7 @@ function requestSize(id: number): void {
   const entry = cache.get(id);
   if (pending.has(id) || (entry && Date.now() - entry.time < 300000)) return;
   pending.add(id);
-  sizeQueue.add(async () => {
+  sizeQueue.add(id, async () => {
     try {
       const value = await getInstalledSize(id);
       if (!active || current !== generation) return;
@@ -169,7 +169,7 @@ function scan(): void {
     if ((!inLibrary && !inSearch) || !badge.closest("._TabContentsScroll") || (inSearch && !badge.closest("[role=gridcell]"))) badge.remove();
   }
   for (const cover of observedCovers) { if (!cover.isConnected) { resizeObserver?.unobserve(cover); observedCovers.delete(cover); } }
-  if (!inLibrary && !inSearch) return;
+  if (!inLibrary && !inSearch) { sizeQueue.clear(); return; }
   const libraryApps = inSearch ? (window as any).collectionStore?.GetCollection?.("type-games")?.allApps : undefined;
   const libraryIds = Array.isArray(libraryApps) ? new Set(libraryApps.map((app: SteamApp) => app.appid)) : new Set<number>();
   assetClasses ||= findClassModule((module) => Boolean(module?.Container && module?.PortraitImage && module?.ShowDemoBanner && module?.DemoBanner)) as Record<string, string> | undefined;
@@ -193,6 +193,8 @@ function scan(): void {
     const app = appForImage(image);
     covers.push({ root, app, visible, width: root.clientWidth, eligible: !inSearch || (!!image.closest("[role=gridcell]") && !!app && libraryIds.has(app.appid)) });
   }
+  const visibleInstalled = new Set(covers.filter(({ app, visible, eligible }) => visible && eligible && app && isInstalledLocally(app)).map(({ app }) => app!.appid));
+  sizeQueue.retain(visibleInstalled);
   for (const { root, app, visible, width, eligible } of covers) {
     let badge = root.querySelector<HTMLElement>(`[${attribute}]`);
     if (!app || !eligible) { badge?.remove(); continue; }
