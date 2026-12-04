@@ -1,4 +1,15 @@
 const english = {
+  sortDownload: "Download size",
+  sortRequired: "Required space",
+  sortDisk: "Disk and installed size",
+  sortUnknown: "Unknown size",
+  sortUnknownDisk: "Unknown disk",
+  sortInstalled: "Installed",
+  sortUninstalled: "Not installed",
+  sortOver100: "Over 100 GiB",
+  sortOver50: "Over 50 GiB",
+  sortOver20: "Over 20 GiB",
+  sortUnder20: "Under 20 GiB",
   coverInformation: "Cover information",
   installedTitles: "Installed titles",
   uninstalledTitles: "Not installed titles",
@@ -60,6 +71,17 @@ type TranslationKey = keyof typeof english;
 type Translations = Record<TranslationKey, string>;
 
 const brazilian: Translations = {
+  sortDownload: "Tamanho do download",
+  sortRequired: "Espaço necessário",
+  sortDisk: "Disco e tamanho instalado",
+  sortUnknown: "Tamanho desconhecido",
+  sortUnknownDisk: "Disco desconhecido",
+  sortInstalled: "Instalados",
+  sortUninstalled: "Não instalados",
+  sortOver100: "Mais de 100 GiB",
+  sortOver50: "Mais de 50 GiB",
+  sortOver20: "Mais de 20 GiB",
+  sortUnder20: "Até 20 GiB",
   coverInformation: "Informações nas capas",
   installedTitles: "Títulos instalados",
   uninstalledTitles: "Títulos não instalados",
@@ -118,6 +140,17 @@ const brazilian: Translations = {
 };
 
 const portuguese: Translations = {
+  sortDownload: "Tamanho da transferência",
+  sortRequired: "Espaço necessário",
+  sortDisk: "Disco e tamanho instalado",
+  sortUnknown: "Tamanho desconhecido",
+  sortUnknownDisk: "Disco desconhecido",
+  sortInstalled: "Instalados",
+  sortUninstalled: "Não instalados",
+  sortOver100: "Mais de 100 GiB",
+  sortOver50: "Mais de 50 GiB",
+  sortOver20: "Mais de 20 GiB",
+  sortUnder20: "Até 20 GiB",
   coverInformation: "Informações nas capas",
   installedTitles: "Títulos instalados",
   uninstalledTitles: "Títulos não instalados",

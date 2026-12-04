@@ -5,6 +5,7 @@ import { ButtonItem, ConfirmModal, DropdownItem, Focusable, PanelSection, PanelS
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { defaults, getSettings, resetStyleColors, Settings, setSetting, setStyleColor, setAccentColor, setAdvancedColors } from "./api";
 import { startOverlay, updateSettings } from "./overlay";
+import { startLibrarySorting } from "./libraryHook";
 import { getLocale, startLocale, subscribeLocale, t } from "./i18n";
 import { ColorPicker } from "./ColorPicker";
 import { AccentMode, AccentStatus, accentDefaults, accentModes, ColorRole, colorParts, colorRoles, colorsFor, diskColor, disksFor, OverlayStyle, Placement, placementOptions, styleOptions } from "./styles";
@@ -212,6 +213,7 @@ function Content() {
 export default definePlugin(() => {
   const stopLocale = startLocale();
   const stop = startOverlay(defaults);
+  const stopSorting = startLibrarySorting();
   void queueSettings(getSettings, (value) => { panelSettings = value; updateSettings(value); }).catch(console.error);
-  return { name: "Size Viewer", titleView: <div className={staticClasses.Title}>Size Viewer</div>, content: <Content />, icon: <svg width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="1" fill="none" stroke="currentColor" strokeWidth="2" /><rect x="7" y="7" width="10" height="10" fill="currentColor" /></svg>, onDismount: () => { stop(); stopLocale(); } };
+  return { name: "Size Viewer", titleView: <div className={staticClasses.Title}>Size Viewer</div>, content: <Content />, icon: <svg width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="1" fill="none" stroke="currentColor" strokeWidth="2" /><rect x="7" y="7" width="10" height="10" fill="currentColor" /></svg>, onDismount: () => { stopSorting(); stop(); stopLocale(); } };
 });
