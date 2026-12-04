@@ -12,7 +12,9 @@ function openColorPicker(picker: (close: () => void) => React.ReactNode, event: 
   const panel = target.closest('[role="tabpanel"]');
   const scrollTop = panel?.scrollTop;
   const controller = (window as any).FocusNavController;
-  const tree = controller?.GetActiveNavTree?.();
+  const tree = controller?.GetActiveContext?.()?.m_rgGamepadNavigationTrees?.find(
+    (item: any) => item.Root?.Element?.contains(target),
+  );
   const findNode = (node: any): any => {
     if (!node) return undefined;
     if (node.Element === target || target.contains(node.Element)) return node;
@@ -22,21 +24,20 @@ function openColorPicker(picker: (close: () => void) => React.ReactNode, event: 
     }
     return undefined;
   };
-  const node = findNode(tree?.Root);
-  const modal = showModal(picker(() => modal.Close()));
-  void modal.ClosedPromise.then(() => {
+  const restoreFocus = () => {
     let attempts = 0;
-    const restoreFocus = () => {
-      if (!target.isConnected || attempts++ >= 20) return;
+    const restore = () => {
+      if (!target.isConnected || attempts++ >= 15) return;
       if (tree?.IsActiveFocusNavTree?.()) {
-        node?.BTakeFocus?.();
+        findNode(tree.Root)?.BTakeFocus?.();
         if (panel && scrollTop !== undefined) panel.scrollTop = scrollTop;
-      } else {
-        window.setTimeout(restoreFocus, 100);
+        if (attempts >= 5) return;
       }
+      window.setTimeout(restore, 100);
     };
-    window.setTimeout(restoreFocus, 100);
-  });
+    window.setTimeout(restore, 100);
+  };
+  const modal = showModal(picker(() => { modal.Close(); restoreFocus(); }));
 }
 
 function Content() {
