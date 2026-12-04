@@ -28,17 +28,11 @@ function openColorPicker(picker: (close: () => void, restore: () => void) => Rea
   const restoreFocus = () => {
     if (restoring) return;
     restoring = true;
-    let attempts = 0;
-    const restore = () => {
-      if (!target.isConnected || attempts++ >= 15) return;
-      if (tree?.IsActiveFocusNavTree?.()) {
-        findNode(tree.Root)?.BTakeFocus?.();
-        if (panel && scrollTop !== undefined) panel.scrollTop = scrollTop;
-        if (attempts >= 5) return;
-      }
-      window.setTimeout(restore, 100);
-    };
-    window.setTimeout(restore, 100);
+    target.ownerDocument.defaultView?.requestAnimationFrame(() => {
+      if (!target.isConnected || !tree?.IsActiveFocusNavTree?.()) return;
+      findNode(tree.Root)?.BTakeFocus?.();
+      if (panel && scrollTop !== undefined) panel.scrollTop = scrollTop;
+    });
   };
   const modal = showModal(picker(() => { modal.Close(); restoreFocus(); }, restoreFocus));
   void modal.ClosedPromise.then(restoreFocus);
