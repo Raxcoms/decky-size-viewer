@@ -1,4 +1,4 @@
-import { DialogBody, DialogButton, DialogButtonPrimary, DialogFooter, DialogHeader, Focusable, ModalRoot, SliderField, gamepadSliderClasses } from "@decky/ui";
+import { ConfirmModal, SliderField, gamepadSliderClasses } from "@decky/ui";
 import { useLayoutEffect, useState } from "react";
 import { checkerboard, colorTracks } from "./colorTracks";
 import { t } from "./i18n";
@@ -21,16 +21,13 @@ export function ColorPicker({ title, initial, onConfirm, closeModal, onDismiss }
   const tracks = colorTracks(hue, saturation, lightness);
   const track = gamepadSliderClasses.SliderTrack;
   const confirm = () => { onConfirm(color); closeModal(); };
-  return <ModalRoot onCancel={closeModal}>
-    <DialogHeader><div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", gap: 12 }}>
+  return <ConfirmModal onCancel={closeModal} onOK={confirm} bAllowFullSize strTitle={<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", gap: 12 }}>
       <span>{title}</span>
       <div style={{ width: 40, height: 40, flexShrink: 0, background: checkerboard, backgroundSize: "12px 12px", border: "1px solid #aaa" }}>
         <div style={{ width: "100%", height: "100%", background: color }} />
       </div>
-    </div></DialogHeader>
-    <DialogBody>
+    </div>}>
     <style>{`
-      .size-viewer-footer button { width: auto; min-width: 0; flex: 1 1 0; }
       .size-viewer-color-picker .${track} { --left-track-color: transparent; --colored-toggles-main-color: transparent; }
       .size-viewer-hue .${track} { background: ${tracks.hue}; }
       .size-viewer-saturation .${track} { background: ${tracks.saturation}; }
@@ -43,10 +40,5 @@ export function ColorPicker({ title, initial, onConfirm, closeModal, onDismiss }
       <div className="size-viewer-lightness"><SliderField label={t("lightness")} value={lightness} min={0} max={100} onChange={setLightness} showValue editableValue /></div>
       <div className="size-viewer-alpha"><SliderField label={t("alpha")} value={alpha} min={0} max={1} step={0.1} onChange={setAlpha} showValue editableValue /></div>
     </div>
-    </DialogBody>
-    <DialogFooter><Focusable className="size-viewer-footer" flow-children="row" tabIndex={-1} noFocusRing style={{ display: "flex", gap: 8, width: "100%" }}>
-      <DialogButtonPrimary onClick={confirm}>{t("confirm")}</DialogButtonPrimary>
-      <DialogButton onClick={closeModal}>{t("cancel")}</DialogButton>
-    </Focusable></DialogFooter>
-  </ModalRoot>;
+  </ConfirmModal>;
 }
