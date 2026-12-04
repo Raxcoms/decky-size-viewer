@@ -29,6 +29,20 @@ def library_paths(steam_root: Path) -> list[Path]:
     return paths
 
 
+def library_disks(steam_root: Path) -> dict[str, str]:
+    devices = {}
+    for path in library_paths(steam_root):
+        try:
+            if path.is_dir():
+                devices[str(path)] = path.stat().st_dev
+        except OSError:
+            continue
+    representatives = {}
+    for path, device in devices.items():
+        representatives[device] = min(path, representatives.get(device, path))
+    return {path: representatives[device] for path, device in devices.items()}
+
+
 def directory_size(path: Path) -> int | None:
     if not path.is_dir():
         return None

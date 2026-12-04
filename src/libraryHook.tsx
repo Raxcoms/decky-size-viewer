@@ -7,6 +7,7 @@ import { folderForLibrary, librarySortPath } from "./styles";
 import { getLocale, t } from "./i18n";
 import { createFeatureGuard } from "./featureGuard";
 import { nativeSortValue, restoredCustomSort } from "./sortSelection";
+import { getLibraryDisks } from "./api";
 
 const storageKey = "size-viewer-library-sort";
 const choices: LibrarySort[] = ["download", "required", "disk"];
@@ -17,6 +18,9 @@ export function startLibrarySorting(onFailure: (error: unknown) => void): () => 
   let active = true;
   let revision = 0;
   let notifyTimer: ReturnType<typeof setTimeout> | undefined;
+  let diskRefresh: ReturnType<typeof setInterval> | undefined;
+  let diskLookup = 0;
+  let disks: Record<string, string> = {};
   const listeners = new Set<() => void>();
   const notify = () => {
     if (!active || notifyTimer !== undefined) return;
@@ -25,6 +29,14 @@ export function startLibrarySorting(onFailure: (error: unknown) => void): () => 
   const initial = localStorage.getItem(storageKey);
   const nativeSort = () => nativeSortValue(localStorage.getItem("AppGridDisplaySettings"));
   let mode: LibrarySort | undefined = restoredCustomSort(choices.find((choice) => choice === initial), localStorage.getItem(nativeSortKey), nativeSort());
+  const refreshDisks = () => {
+    if (!active || mode !== "disk") return;
+    const request = ++diskLookup;
+    void getLibraryDisks().then((result) => {
+      if (!active || mode !== "disk" || request !== diskLookup) return;
+      if (JSON.stringify(disks) !== JSON.stringify(result)) { disks = result; notify(); }
+    }).catch((error) => console.error("Size Viewer could not identify library disks", error));
+  };
   if (initial && !mode) { localStorage.removeItem(storageKey); localStorage.removeItem(nativeSortKey); }
   else if (mode && localStorage.getItem(nativeSortKey) === null && nativeSort() !== null) localStorage.setItem(nativeSortKey, nativeSort()!);
   const guard = createFeatureGuard((error) => {
@@ -40,6 +52,8 @@ export function startLibrarySorting(onFailure: (error: unknown) => void): () => 
   const data = createSortData(notify, (error) => guard.fail(error));
   const setMode = (value?: LibrarySort) => {
     mode = value;
+    diskLookup++;
+    refreshDisks();
     if (value) {
       localStorage.setItem(storageKey, value);
       const native = nativeSort();
@@ -147,7 +161,7 @@ export function startLibrarySorting(onFailure: (error: unknown) => void): () => 
           const folders = (window as any).installFolderStore?.AllInstallFolders || [];
           const groups = groupGames(children.map((child: any) => {
             const game = data.game(child.m_overview);
-            return { ...game, library: librarySortPath(folders, game.library) };
+            return { ...game, library: librarySortPath(folders, game.library, disks) };
           }), current);
           const template = sections[0];
           const labels = uniqueSectionLabels(groups.map((group) => ({ key: group.key, label: sectionLabel(group.key, current) })));
@@ -247,6 +261,8 @@ export function startLibrarySorting(onFailure: (error: unknown) => void): () => 
   }
 
   const patches: WeakRef<Patch>[] = [];
+  refreshDisks();
+  diskRefresh = setInterval(refreshDisks, 30000);
   const routeElements = new WeakMap<object, React.ReactElement>();
   let routePatch: ReturnType<typeof routerHook.addPatch>;
   try { routePatch = routerHook.addPatch("/library", (route: any) => guard.run(() => {
@@ -277,9 +293,11 @@ export function startLibrarySorting(onFailure: (error: unknown) => void): () => 
       return copy;
     }, () => outer))));
     return { ...route, children: child };
-  }, () => route)); } catch (error) { data.stop(); throw error; }
+  }, () => route)); } catch (error) { if (diskRefresh !== undefined) clearInterval(diskRefresh); data.stop(); throw error; }
   return () => {
     active = false;
+    diskLookup++;
+    if (diskRefresh !== undefined) clearInterval(diskRefresh);
     revision++;
     listeners.forEach((listener) => listener());
     try { routerHook.removePatch("/library", routePatch); } catch (error) { console.error(error); }

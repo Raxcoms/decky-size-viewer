@@ -11,7 +11,7 @@ plugin_dir = str(Path(__file__).resolve().parent)
 if plugin_dir not in sys.path:
     sys.path.insert(0, plugin_dir)
 
-from size_viewer.storage import installed_size
+from size_viewer.storage import installed_size, library_disks
 from size_viewer.appinfo import AppInfo
 from size_viewer.cache import SizeCache
 from size_viewer.appearance import STYLES, PLACEMENTS, ROLES, valid_color, valid_style_colors, ACCENT_MODES, ACCENT_STATUSES, valid_accent_colors
@@ -140,6 +140,9 @@ class Plugin:
         async with self.scans:
             root = Path.home() / ".local/share/Steam"
             return await asyncio.to_thread(installed_size, app_id, root)
+
+    async def get_library_disks(self):
+        return await asyncio.to_thread(library_disks, Path.home() / ".local/share/Steam")
 
     async def get_estimate(self, app_id: int, platform: str):
         async with self.info_lock:

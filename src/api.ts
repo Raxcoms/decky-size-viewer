@@ -29,6 +29,7 @@ export const defaults: Settings = { installed: true, disk: true, required: true,
 export const getSettings = callable<[], Settings>("get_settings");
 export const setSetting = callable<["installed" | "disk" | "required" | "download" | "custom_sort" | "style" | "portrait_position" | "landscape_position" | "accent_installed_mode" | "accent_uninstalled_mode" | "accent_thickness", boolean | number | OverlayStyle | Placement | AccentMode], Settings>("set_setting");
 export const getInstalledSize = callable<[number], InstalledSize | null>("get_installed_size");
+export const getLibraryDisks = callable<[], Record<string, string>>("get_library_disks");
 
 export const getEstimate = callable<[number, string], { download: number } | null>("get_estimate");
 

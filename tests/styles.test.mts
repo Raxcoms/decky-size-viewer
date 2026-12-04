@@ -35,6 +35,8 @@ test("sorting keeps libraries with the same drive name separate", () => {
   const folders = [{ strFolderPath: "/var/home/a", strDriveName: "Games" }, { strFolderPath: "/media/b", strDriveName: "Games" }];
   assert.equal(librarySortPath(folders, "/home/a/"), "/home/a");
   assert.equal(librarySortPath(folders, "/media/b"), "/media/b");
+  const disks = { "/var/home/a": "/var/home/a", "/media/b": "/var/home/a" };
+  assert.equal(librarySortPath(folders, "/media/b", disks), librarySortPath(folders, "/home/a", disks));
 });
 
 test("disk colors are distinct for large library lists", () => {
