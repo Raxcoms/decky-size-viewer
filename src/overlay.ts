@@ -2,7 +2,7 @@ import { findClassModule, findSP } from "@decky/ui";
 import { routerHook } from "@decky/api";
 import { CachedValue, getEstimate, getInstalledSize, getSizeCache, InstalledSize, putSizeCache, Settings } from "./api";
 import { getLocale, subscribeLocale, t } from "./i18n";
-import { isLibraryGridRoute } from "./library";
+import { isLibraryGridRoute, isLibrarySearchRoute } from "./library";
 import { formatSize as formatBytes } from "./size";
 import { isInstalledLocally, SteamApp } from "./steam";
 
@@ -158,18 +158,21 @@ function scan(): void {
     observer.observe(doc.body || doc.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
   }
   const inLibrary = isLibraryGridRoute(window.location.pathname);
+  const inSearch = isLibrarySearchRoute(window.location.pathname);
   for (const badge of Array.from(doc.querySelectorAll(`[${attribute}]`))) {
-    if (!inLibrary || !badge.closest("._TabContentsScroll")) badge.remove();
+    if ((!inLibrary && !inSearch) || !badge.closest("._TabContentsScroll") || (inSearch && !badge.closest("[role=gridcell]"))) badge.remove();
   }
-  if (!inLibrary) return;
+  if (!inLibrary && !inSearch) return;
+  const libraryApps = inSearch ? (window as any).collectionStore?.GetCollection?.("type-games")?.allApps : undefined;
+  const libraryIds = Array.isArray(libraryApps) ? new Set(libraryApps.map((app: SteamApp) => app.appid)) : new Set<number>();
   assetClasses ||= findClassModule((module) => Boolean(module?.Container && module?.PortraitImage && module?.ShowDemoBanner && module?.DemoBanner)) as Record<string, string> | undefined;
   for (const image of Array.from(doc.querySelectorAll("._TabContentsScroll img"))) {
     const root = image.parentElement;
-    const steamArtwork = image.matches("img[src*='/library_capsule.jpg'], img[src*='/library_600x900.jpg']");
+    const steamArtwork = image.matches("img[src*='/library_capsule.jpg'], img[src*='/library_600x900.jpg'], img[src*='/library_header.jpg']");
     if (!root || !(steamArtwork || (assetClasses?.Container && root.classList.contains(assetClasses.Container)))) continue;
     const app = appForImage(image);
     let badge = root.querySelector<HTMLElement>(`[${attribute}]`);
-    if (!app) { badge?.remove(); continue; }
+    if (!app || (inSearch && (!image.closest("[role=gridcell]") || !libraryIds.has(app.appid)))) { badge?.remove(); continue; }
     const lines: { label: string; value: string }[] = [];
     if (isInstalledLocally(app)) {
       if (settings.installed || settings.disk) requestSize(app.appid);
@@ -242,6 +245,10 @@ export function startOverlay(initial: Settings): () => void {
     schedule();
     return props;
   });
+  const searchPatch = routerHook.addPatch("/search", (props) => {
+    schedule();
+    return props;
+  });
   loadCachedSizes();
   schedule();
   poll = window.setInterval(() => {
@@ -261,6 +268,7 @@ export function startOverlay(initial: Settings): () => void {
     active = false;
     unsubscribeLocale();
     routerHook.removePatch("/library", libraryPatch);
+    routerHook.removePatch("/search", searchPatch);
     if (writeTimer !== undefined) window.clearTimeout(writeTimer);
     writeTimer = undefined;
     flushCache();
