@@ -1,23 +1,50 @@
 import { definePlugin } from "@decky/api";
-import { PanelSection, PanelSectionRow, ToggleField, staticClasses } from "@decky/ui";
+import { ButtonItem, ColorPickerModal, DropdownItem, PanelSection, PanelSectionRow, ToggleField, showModal, staticClasses } from "@decky/ui";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { defaults, getSettings, Settings, setSetting } from "./api";
+import { defaults, getSettings, resetStyleColors, Settings, setSetting, setStyleColor } from "./api";
 import { startOverlay, updateSettings } from "./overlay";
 import { getLocale, startLocale, subscribeLocale, t } from "./i18n";
+import { ColorRole, colorParts, colorRoles, colorsFor, OverlayStyle, styleOptions } from "./styles";
 
 function Content() {
   useSyncExternalStore(subscribeLocale, getLocale);
   const [settings, setSettings] = useState<Settings>(defaults);
+  const [advanced, setAdvanced] = useState(false);
   useEffect(() => { void getSettings().then(setSettings).catch(console.error); }, []);
-  const change = (key: keyof Settings, value: boolean) => {
+  const change = (key: "installed" | "disk" | "required" | "download" | "style", value: boolean | OverlayStyle) => {
     void setSetting(key, value).then((next) => { setSettings(next); updateSettings(next); }).catch(console.error);
   };
-  return <PanelSection title={t("coverInformation")}>
+  const apply = (next: Settings) => { setSettings(next); updateSettings(next); };
+  const chooseColor = (role: ColorRole) => {
+    const style = settings.style;
+    const [h, saturation, lightness, alpha] = colorParts(colorsFor(style, settings.style_colors)[role]);
+    const labels = { background: "backgroundColor", text: "textColor", accent: "accentColor" } as const;
+    const modal = showModal(<ColorPickerModal closeModal={() => modal.Close()} title={t(labels[role])}
+      defaultH={h} defaultS={saturation} defaultL={lightness} defaultA={alpha}
+      onConfirm={(color) => void setStyleColor(style, role, color).then(apply).catch(console.error)} />);
+  };
+  const colors = colorsFor(settings.style, settings.style_colors);
+  const labels = { background: "backgroundColor", text: "textColor", accent: "accentColor" } as const;
+  return <>
+  <PanelSection title={t("coverInformation")}>
     <PanelSectionRow><ToggleField label={t("installedSize")} description={t("installedDescription")} checked={settings.installed} onChange={(value) => change("installed", value)} /></PanelSectionRow>
     <PanelSectionRow><ToggleField label={t("libraryLocation")} checked={settings.disk} onChange={(value) => change("disk", value)} /></PanelSectionRow>
     <PanelSectionRow><ToggleField label={t("requiredSpace")} description={t("requiredDescription")} checked={settings.required} onChange={(value) => change("required", value)} /></PanelSectionRow>
     <PanelSectionRow><ToggleField label={t("downloadEstimate")} description={t("depotDescription")} checked={settings.download} onChange={(value) => change("download", value)} /></PanelSectionRow>
-  </PanelSection>;
+  </PanelSection>
+  <PanelSection title={t("styling")}>
+    <PanelSectionRow><DropdownItem label={t("overlayStyle")} menuLabel={t("overlayStyle")}
+      selectedOption={settings.style} rgOptions={styleOptions.map((style) => ({ label: t(style), data: style }))}
+      onChange={(option) => change("style", option.data as OverlayStyle)} /></PanelSectionRow>
+    <PanelSectionRow><ToggleField label={t("advancedColors")} checked={advanced} onChange={setAdvanced} /></PanelSectionRow>
+    {advanced && colorRoles(settings.style).map((role) => <PanelSectionRow key={role}>
+      <ButtonItem layout="inline" onClick={() => chooseColor(role)} icon={<span style={{ display: "inline-block", width: 18, height: 18, background: colors[role], border: "1px solid #aaa", borderRadius: 3 }} />}>
+        {t(labels[role])}
+      </ButtonItem>
+    </PanelSectionRow>)}
+    <PanelSectionRow><ButtonItem layout="below" onClick={() => void resetStyleColors(settings.style).then(apply).catch(console.error)}>{t("resetStyle")}</ButtonItem></PanelSectionRow>
+  </PanelSection>
+  </>;
 }
 
 export default definePlugin(() => {

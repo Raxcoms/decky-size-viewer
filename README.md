@@ -17,6 +17,12 @@ Estimates use the public branch, English language depots, and the native Linux v
 
 For non-Steam shortcuts, Steam does not reliably identify the game's own installation directory. When Steam compatibility or shader data is available, Size Viewer shows that known portion as **At least**. It does not guess the shortcut's total or drive.
 
+## Change the overlay style
+
+Open **Styling** in the Size Viewer panel to choose Classic, Material, Glass, Text only, or Solid. Turn on **Advanced colors** to adjust the colors available for that style. Color choices are saved separately for each style. Select **Reset style colors** to restore the selected style's defaults.
+
+Size Viewer saves the last known values for faster display and checks visible titles again in the background. Download estimates use Steam's local metadata; Steam is responsible for updating that metadata.
+
 ## Build
 
 Use Node.js 22 or later, pnpm 9, and Python 3.10 or later:
