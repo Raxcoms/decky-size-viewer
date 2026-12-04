@@ -41,7 +41,7 @@ test("custom sections do not inherit the previous native sort's cover labels", (
   for (const nativeSort of [1, 8]) {
     const original = { eSortBy: nativeSort, childSections: ["native"], collection: "games" };
     const custom = customSectionProps(original, ["custom"]);
-    assert.equal(custom.eSortBy, 1);
+    assert.equal(custom.eSortBy, 0);
     assert.deepEqual(custom.childSections, ["custom"]);
     assert.equal(custom.collection, "games");
     assert.equal(original.eSortBy, nativeSort);

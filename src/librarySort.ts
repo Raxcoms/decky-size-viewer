@@ -16,8 +16,8 @@ export function preferLive<T>(live: T | null | undefined, cached: T | null | und
 }
 
 export function customSectionProps<T extends { eSortBy?: unknown; childSections: unknown }>(props: T, childSections: T["childSections"]): T {
-  // Steam's alphabetical mode hides native sort labels and keeps fast scroll available.
-  return { ...props, childSections, eSortBy: 1 };
+  // An unsupported sort hides native labels without applying alphabetical navigation.
+  return { ...props, childSections, eSortBy: 0 };
 }
 
 export interface GameSection {
