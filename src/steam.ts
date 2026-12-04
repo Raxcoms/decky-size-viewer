@@ -18,7 +18,7 @@ export interface LibrarySpace {
 
 export function installStatus(app: SteamApp, required: number | undefined, folders: LibrarySpace[]): "installable" | "unavailable" | "unknown" {
   if (app.BIsUnreleased?.() || app.BIsAppBlocked?.()) return "unavailable";
-  if (app.display_status !== 9 || !Number.isFinite(required) || !required || required <= 0) return "unknown";
+  if (!Number.isFinite(required) || !required || required <= 0) return "unknown";
   const mounted = folders.filter((folder) => folder.bIsMounted !== false);
   const known = mounted.filter((folder) => Number.isFinite(folder.nFreeSpace) && folder.nFreeSpace! >= 0);
   if (known.some((folder) => folder.nFreeSpace! > required)) return "installable";
