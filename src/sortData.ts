@@ -5,7 +5,7 @@ import { requiredSpaceUpdate } from "./requiredSpace";
 import { createSortFreshness } from "./sortRefresh";
 import { nextStaleIndex } from "./sortScheduler";
 import { isInstalledLocally, SteamApp } from "./steam";
-import { applySortMeasurement, overlayMeasurements, subscribeMeasurements } from "./overlay";
+import { applySortMeasurement, beginMeasurement, overlayMeasurements, subscribeMeasurements } from "./overlay";
 
 export interface LibraryApp extends SteamApp { display_name?: string }
 
@@ -40,10 +40,10 @@ export function createSortData(onChange: () => void, onFailure: (error: unknown)
 
   const keyFor = (app: LibraryApp, mode: LibrarySort) => mode === "disk" ? `installed:${app.appid}`
     : mode === "required" ? `required:${app.appid}` : `${app.has_native_linux_binaries ? "download-linux" : "download"}:${app.appid}`;
-  const record = (key: string, value: CachedValue) => {
+  const record = (key: string, value: CachedValue, persist: boolean) => {
     if (values.has(key) && JSON.stringify(values.get(key)) === JSON.stringify(value)) return;
     values.set(key, value);
-    writer.put(key, value);
+    if (persist) writer.put(key, value);
     onChange();
   };
   const clear = () => {
@@ -119,11 +119,12 @@ export function createSortData(onChange: () => void, onFailure: (error: unknown)
         timer = undefined;
         const app = candidates[index++];
         const key = keyFor(app, mode);
+        const isCurrent = mode === "required" ? () => true : beginMeasurement(mode, app.appid, mode === "download" ? (app.has_native_linux_binaries ? "linux" : "windows") : "");
         try {
           const value = mode === "disk" ? await getInstalledSize(app.appid)
             : mode === "download" ? await getEstimate(app.appid, app.has_native_linux_binaries ? "linux" : "windows")
               : await required(app);
-          if (active && token === generation) {
+          if (active && token === generation && isCurrent()) {
             freshness.mark(key, Date.now());
             if (value !== undefined && (value !== null || mode !== "disk")) {
               const invalidate = mode === "required" && value === null;
@@ -131,8 +132,8 @@ export function createSortData(onChange: () => void, onFailure: (error: unknown)
                 unavailableRequired.delete(app.appid);
                 invalidatedRequired.delete(app.appid);
               }
-              record(key, value);
-              applySortMeasurement(app, mode, value);
+              const shared = applySortMeasurement(app, mode, value);
+              record(key, value, !shared);
               if (invalidate) { unavailableRequired.add(app.appid); invalidatedRequired.add(app.appid); }
             }
           }

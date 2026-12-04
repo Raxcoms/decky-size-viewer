@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { hydrateMeasurement, recordMeasurementFailure } from "../src/measurementCache.ts";
+import { createMeasurementVersions, hydrateMeasurement, recordMeasurementFailure } from "../src/measurementCache.ts";
+
+test("later requests supersede earlier measurements only for the same key", () => {
+  const versions = createMeasurementVersions();
+  const old = versions.begin("download:42:linux");
+  const other = versions.begin("download:42:windows");
+  const latest = versions.begin("download:42:linux");
+  assert.equal(old(), false);
+  assert.equal(latest(), true);
+  assert.equal(other(), true);
+});
 
 test("late hydration cannot overwrite an authoritative unavailable result", () => {
   const cache = new Map([[42, { value: null as number | null, time: 10 }]]);

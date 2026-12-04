@@ -1,4 +1,4 @@
-import { hydrateMeasurement, recordMeasurementFailure } from "./measurementCache";
+import { createMeasurementVersions, hydrateMeasurement, recordMeasurementFailure } from "./measurementCache";
 import { createWorkQueue } from "./workQueue";
 import { requiredSpaceUpdate } from "./requiredSpace";
 import { createCacheWriter } from "./cacheWriter";
@@ -43,6 +43,11 @@ let assetClasses: Record<string, string> | undefined;
 let failOverlay: ((error: unknown) => void) | undefined;
 let compatibilityTimer: ReturnType<typeof setTimeout> | undefined;
 const measurementListeners = new Set<() => void>();
+const measurementVersions = createMeasurementVersions();
+
+export function beginMeasurement(mode: "disk" | "download", id: number, platform = ""): () => boolean {
+  return measurementVersions.begin(`${mode}:${id}:${platform}`);
+}
 
 export function subscribeMeasurements(listener: () => void): () => void {
   measurementListeners.add(listener);
@@ -57,8 +62,8 @@ export function overlayMeasurements(app: SteamApp) {
 
 function measurementsChanged(): void { measurementListeners.forEach((listener) => listener()); }
 
-export function applySortMeasurement(app: SteamApp, mode: "disk" | "download" | "required", value: CachedValue): void {
-  if (!active) return;
+export function applySortMeasurement(app: SteamApp, mode: "disk" | "download" | "required", value: CachedValue): boolean {
+  if (!active) return false;
   let changed = false;
   if (mode === "required" && (typeof value === "number" || value === null)) {
     detailVersions.set(app.appid, (detailVersions.get(app.appid) || 0) + 1);
@@ -72,7 +77,11 @@ export function applySortMeasurement(app: SteamApp, mode: "disk" | "download" | 
     changed = JSON.stringify(estimates.get(key)?.value) !== JSON.stringify(value);
     estimates.set(key, { value, time: Date.now() });
   }
+  const key = mode === "disk" ? `installed:${app.appid}` : mode === "required" ? `required:${app.appid}`
+    : `${app.has_native_linux_binaries ? "download-linux" : "download"}:${app.appid}`;
+  queueCache(key, value);
   if (changed) { measurementsChanged(); schedule(); }
+  return true;
 }
 
 function formatSize(bytes: number): string { return formatBytes(bytes, getLocale()); }
@@ -148,8 +157,9 @@ function requestEstimate(id: number, platform: string): void {
   const cached = estimates.get(key);
   if (estimatesPending.has(key) || (cached && Date.now() - cached.time < 300000)) return;
   estimatesPending.add(key);
+  const isCurrent = beginMeasurement("download", id, platform);
   getEstimate(id, platform).then((value) => {
-    if (!active || current !== generation) return;
+    if (!active || current !== generation || !isCurrent()) return;
     if (value) {
       estimates.set(key, { value, time: Date.now() });
       measurementsChanged();
@@ -161,7 +171,7 @@ function requestEstimate(id: number, platform: string): void {
     }
   }).catch((error) => {
     console.error("Size Viewer estimate failed", error);
-    if (active && current === generation) recordMeasurementFailure(estimates, key, Date.now());
+    if (active && current === generation && isCurrent()) recordMeasurementFailure(estimates, key, Date.now());
   }).finally(() => { if (current === generation) { estimatesPending.delete(key); if (active) schedule(); } });
 }
 
@@ -171,15 +181,16 @@ function requestSize(id: number): void {
   if (pending.has(id) || (entry && Date.now() - entry.time < 300000)) return;
   pending.add(id);
   sizeQueue.add(id, async () => {
+    const isCurrent = beginMeasurement("disk", id);
     try {
       const value = await getInstalledSize(id);
-      if (!active || current !== generation) return;
+      if (!active || current !== generation || !isCurrent()) return;
       cache.set(id, { value, time: Date.now() });
       measurementsChanged();
       queueCache(`installed:${id}`, value);
     } catch (error) {
       console.error("Size Viewer storage scan failed", error);
-      if (active && current === generation) recordMeasurementFailure(cache, id, Date.now());
+      if (active && current === generation && isCurrent()) recordMeasurementFailure(cache, id, Date.now());
     } finally {
       if (current === generation) { pending.delete(id); if (active) schedule(); }
     }

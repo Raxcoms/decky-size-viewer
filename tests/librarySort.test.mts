@@ -29,14 +29,16 @@ test("groups installed titles by library and sorts each by measured size", () =>
 });
 
 test("distinguishes libraries with the same display name", () => {
+  const first = { key: "disk:/a", label: "Games" };
   const labels = uniqueSectionLabels([
-    { key: "disk:/a", label: "Games" },
+    first,
     { key: "disk:/b", label: "Games" },
     { key: "disk:/c", label: "Games (/a)" },
   ]);
   assert.equal(new Set(labels).size, 3);
   assert.match(labels[0], /\/a/);
   assert.match(labels[1], /\/b/);
+  assert.equal(uniqueSectionLabels([first])[0], labels[0]);
 });
 
 test("live overlay measurements take precedence over the cached sort snapshot", () => {
