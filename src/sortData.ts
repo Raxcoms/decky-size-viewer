@@ -1,0 +1,105 @@
+import { LibrarySort, SortableGame } from "./librarySort";
+import { getEstimate, getInstalledSize, getSizeCache, putSizeCache, CachedValue } from "./api";
+import { createCacheWriter } from "./cacheWriter";
+import { isInstalledLocally, SteamApp } from "./steam";
+
+export interface LibraryApp extends SteamApp { display_name?: string }
+
+export function createSortData(onChange: () => void) {
+  const values = new Map<string, CachedValue>();
+  const writer = createCacheWriter<CachedValue>(putSizeCache, console.error, 5000);
+  let generation = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let activeSubscription: { unregister: () => void } | undefined;
+  let cancelDetails: (() => void) | undefined;
+  let jobKey = "";
+  let owner = 0;
+  let active = true;
+  writer.start();
+  void getSizeCache().then((entries) => {
+    if (!active) return;
+    for (const [key, value] of Object.entries(entries)) if (!values.has(key)) values.set(key, value);
+    onChange();
+  }).catch(console.error);
+
+  const keyFor = (app: LibraryApp, mode: LibrarySort) => mode === "disk" ? `installed:${app.appid}`
+    : mode === "required" ? `required:${app.appid}` : `${app.has_native_linux_binaries ? "download-linux" : "download"}:${app.appid}`;
+  const record = (key: string, value: CachedValue) => {
+    if (JSON.stringify(values.get(key)) === JSON.stringify(value)) return;
+    values.set(key, value);
+    if (value !== null) writer.put(key, value);
+    onChange();
+  };
+  const clear = () => {
+    generation++;
+    if (timer !== undefined) clearTimeout(timer);
+    timer = undefined;
+    cancelDetails?.();
+    activeSubscription?.unregister();
+    activeSubscription = undefined;
+    jobKey = "";
+  };
+  const required = (app: LibraryApp) => new Promise<number | null>((resolve) => {
+    let done = false;
+    const finish = (value: number | null) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timeout);
+      activeSubscription?.unregister();
+      activeSubscription = undefined;
+      cancelDetails = undefined;
+      resolve(value);
+    };
+    const timeout = setTimeout(() => finish(null), 10000);
+    cancelDetails = () => finish(null);
+    const api = (window as any).SteamClient?.Apps;
+    if (!api?.RegisterForAppDetails) return finish(null);
+    try {
+      activeSubscription = api.RegisterForAppDetails(app.appid, (detail: any) => {
+        const size = Number(detail?.lDiskSpaceRequiredBytes);
+        if (Number.isSafeInteger(size) && size > 0) finish(size);
+      });
+      if (done) { activeSubscription?.unregister(); activeSubscription = undefined; }
+    } catch { finish(null); }
+  });
+  const start = (apps: readonly LibraryApp[], mode: LibrarySort | undefined) => {
+    if (!mode || !active) { clear(); return () => {}; }
+    const candidates = apps.filter((app) => mode === "disk" ? isInstalledLocally(app) : !isInstalledLocally(app) && app.appid < 0x80000000);
+    const nextKey = `${mode}:${candidates.map((app) => app.appid).join(",")}`;
+    const currentOwner = ++owner;
+    if (jobKey === nextKey) return () => { if (owner === currentOwner && jobKey === nextKey) clear(); };
+    clear();
+    jobKey = nextKey;
+    const token = generation;
+    let index = 0;
+    const next = () => {
+      if (!active || token !== generation || index >= candidates.length) return;
+      timer = setTimeout(async () => {
+        timer = undefined;
+        const app = candidates[index++];
+        try {
+          const value = mode === "disk" ? await getInstalledSize(app.appid)
+            : mode === "download" ? await getEstimate(app.appid, app.has_native_linux_binaries ? "linux" : "windows")
+              : await required(app);
+          if (active && token === generation && value !== null) record(keyFor(app, mode), value);
+        } catch (error) { console.error("Size Viewer could not refresh sort data", error); }
+        next();
+      }, 500);
+    };
+    next();
+    return () => { if (owner === currentOwner && jobKey === nextKey) clear(); };
+  };
+  const game = (app: LibraryApp): SortableGame => {
+    const installed = isInstalledLocally(app);
+    const size = values.get(`installed:${app.appid}`);
+    const download = values.get(keyFor(app, "download"));
+    const required = values.get(`required:${app.appid}`);
+    return { appid: app.appid, name: app.display_name || "", installed,
+      installedBytes: size && typeof size === "object" && "bytes" in size ? size.bytes : undefined,
+      library: size && typeof size === "object" && "library" in size ? size.library : null,
+      incomplete: !!(size && typeof size === "object" && "incomplete" in size && size.incomplete),
+      download: download && typeof download === "object" && "download" in download ? download.download : undefined,
+      required: typeof required === "number" ? required : undefined };
+  };
+  return { start, game, stop() { active = false; clear(); writer.stop(); } };
+}
