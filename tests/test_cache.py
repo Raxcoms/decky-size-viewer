@@ -14,11 +14,20 @@ class SizeCacheTests(unittest.TestCase):
             cache = SizeCache(path)
             cache.update({"required:42": 123, "download:42": {"download": 45},
                           "installed:42": {"bytes": 67, "library": None, "incomplete": True}})
-            cache.update({"required:42": None, "download:42": {"download": -1}, "bad": 42})
+            cache.update({"required:42": False, "download:42": {"download": -1}, "bad": 42})
             loaded = SizeCache(path)
             loaded.load()
             self.assertEqual(loaded.entries, {"required:42": 123, "download:42": {"download": 45},
                                              "installed:42": {"bytes": 67, "library": None, "incomplete": True}})
+
+    def test_removes_entries_that_are_no_longer_available(self):
+        with tempfile.TemporaryDirectory() as temp:
+            cache = SizeCache(Path(temp) / "sizes.json")
+            cache.update({"installed:42": {"bytes": 20, "library": None, "incomplete": True}})
+            cache.update({"installed:42": None})
+            restored = SizeCache(cache.path)
+            restored.load()
+            self.assertNotIn("installed:42", restored.entries)
 
     def test_failed_write_keeps_existing_values(self):
         with tempfile.TemporaryDirectory() as temp:

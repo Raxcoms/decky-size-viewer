@@ -42,10 +42,15 @@ class SizeCache:
     def update(self, entries):
         if not isinstance(entries, dict):
             raise ValueError("Invalid cache entries")
-        valid = {k: v for k, v in entries.items() if valid_entry(k, v)}
+        valid = {k: v for k, v in entries.items() if valid_entry(k, v) or (v is None and isinstance(k, str) and KEY.fullmatch(k) and int(k.split(":")[1]) < 2**32)}
         if not valid:
             return
-        updated = {**self.entries, **valid}
+        updated = {**self.entries}
+        for key, value in valid.items():
+            if value is None:
+                updated.pop(key, None)
+            else:
+                updated[key] = value
         self.path.parent.mkdir(parents=True, exist_ok=True)
         temp = self.path.with_suffix(".tmp")
         temp.write_text(json.dumps(updated, separators=(",", ":")), encoding="utf-8")

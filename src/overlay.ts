@@ -26,6 +26,7 @@ let lastPath = "";
 let observer: MutationObserver | undefined;
 let documentSeen: Document | undefined;
 let active = false;
+let generation = 0;
 let librarySpace: any[] | undefined;
 let refreshingSpace = false;
 let assetClasses: Record<string, string> | undefined;
@@ -64,8 +65,9 @@ function flushCache(): void {
 }
 
 function loadCachedSizes(): void {
+  const current = generation;
   void getSizeCache().then((entries) => {
-    if (!active) return;
+    if (!active || current !== generation) return;
     for (const [key, value] of Object.entries(entries)) {
       const [kind, idText] = key.split(":");
       const id = Number(idText);
@@ -84,13 +86,14 @@ function loadCachedSizes(): void {
 }
 
 function requestDetails(id: number): void {
+  const current = generation;
   const apps = (window as any).SteamClient?.Apps;
   const lastCheck = detailChecks.get(id) || 0;
   if (subscriptions.has(id) || Date.now() - lastCheck < 300000 || !apps?.RegisterForAppDetails) return;
   detailChecks.set(id, Date.now());
   try {
     const subscription = apps.RegisterForAppDetails(id, (value: any) => {
-      if (!active) return;
+      if (!active || current !== generation) return;
       const bytes = Number(value?.lDiskSpaceRequiredBytes);
       if (Number.isSafeInteger(bytes) && bytes > 0) {
         if (details.get(id) !== bytes) {
@@ -113,40 +116,44 @@ function requestDetails(id: number): void {
 }
 
 function requestEstimate(id: number, platform: string): void {
+  const current = generation;
   const key = `${id}:${platform}`;
   const cached = estimates.get(key);
   if (estimatesPending.has(key) || (cached && Date.now() - cached.time < 300000)) return;
   estimatesPending.add(key);
   getEstimate(id, platform).then((value) => {
-    if (!active) return;
+    if (!active || current !== generation) return;
     if (value) {
       estimates.set(key, { value, time: Date.now() });
       queueCache(`${platform === "linux" ? "download-linux" : "download"}:${id}`, value);
     } else {
-      estimates.set(key, { value: estimates.get(key)?.value ?? null, time: Date.now() });
+      estimates.set(key, { value: null, time: Date.now() });
+      queueCache(`${platform === "linux" ? "download-linux" : "download"}:${id}`, null);
     }
   }).catch((error) => {
     console.error("Size Viewer estimate failed", error);
-    if (active) estimates.set(key, { value: estimates.get(key)?.value ?? null, time: Date.now() });
-  }).finally(() => { estimatesPending.delete(key); if (active) schedule(); });
+    if (active && current === generation) { estimates.set(key, { value: null, time: Date.now() }); queueCache(`${platform === "linux" ? "download-linux" : "download"}:${id}`, null); }
+  }).finally(() => { if (current === generation) { estimatesPending.delete(key); if (active) schedule(); } });
 }
 
 function requestSize(id: number): void {
+  const current = generation;
   const entry = cache.get(id);
   if (pending.has(id) || (entry && Date.now() - entry.time < 300000)) return;
   pending.add(id);
   getInstalledSize(id).then((value) => {
-    if (!active) return;
+    if (!active || current !== generation) return;
     if (value) {
       cache.set(id, { value, time: Date.now() });
       queueCache(`installed:${id}`, value);
     } else {
-      cache.set(id, { value: cache.get(id)?.value ?? null, time: Date.now() });
+      cache.set(id, { value: null, time: Date.now() });
+      queueCache(`installed:${id}`, null);
     }
   }).catch((error) => {
     console.error("Size Viewer storage scan failed", error);
-    if (active) cache.set(id, { value: cache.get(id)?.value ?? null, time: Date.now() });
-  }).finally(() => { pending.delete(id); if (active) schedule(); });
+    if (active && current === generation) { cache.set(id, { value: null, time: Date.now() }); queueCache(`installed:${id}`, null); }
+  }).finally(() => { if (current === generation) { pending.delete(id); if (active) schedule(); } });
 }
 
 function scan(): void {
@@ -272,18 +279,20 @@ function schedule(): void {
 }
 
 function refreshLibrarySpace(): void {
+  const current = generation;
   const api = (window as any).SteamClient?.InstallFolder;
   if (refreshingSpace || !api?.GetInstallFolders) return;
   refreshingSpace = true;
   void Promise.resolve(api.GetInstallFolders()).then((folders) => {
-    if (active && Array.isArray(folders)) { librarySpace = folders; schedule(); }
+    if (active && current === generation && Array.isArray(folders)) { librarySpace = folders; schedule(); }
   }).catch((error) => console.error("Size Viewer could not refresh library space", error))
-    .finally(() => { refreshingSpace = false; });
+    .finally(() => { if (current === generation) refreshingSpace = false; });
 }
 
 export function updateSettings(value: Settings): void { settings = value; schedule(); }
 export function startOverlay(initial: Settings): () => void {
   settings = initial;
+  generation++;
   active = true;
   const unsubscribeLocale = subscribeLocale(schedule);
   const libraryPatch = routerHook.addPatch("/library", (props) => {
@@ -314,6 +323,10 @@ export function startOverlay(initial: Settings): () => void {
   }, 500);
   return () => {
     active = false;
+    generation++;
+    pending.clear();
+    estimatesPending.clear();
+    refreshingSpace = false;
     librarySpace = undefined;
     unsubscribeLocale();
     routerHook.removePatch("/library", libraryPatch);
