@@ -30,6 +30,7 @@ export function ColorPicker({ title, initial, onConfirm, closeModal, onDismiss }
     </div></DialogHeader>
     <DialogBody>
     <style>{`
+      .size-viewer-footer button { width: auto; min-width: 0; flex: 1 1 0; }
       .size-viewer-color-picker .${track} { --left-track-color: transparent; --colored-toggles-main-color: transparent; }
       .size-viewer-hue .${track} { background: ${tracks.hue}; }
       .size-viewer-saturation .${track} { background: ${tracks.saturation}; }
@@ -43,7 +44,7 @@ export function ColorPicker({ title, initial, onConfirm, closeModal, onDismiss }
       <div className="size-viewer-alpha"><SliderField label={t("alpha")} value={alpha} min={0} max={1} step={0.1} onChange={setAlpha} showValue editableValue /></div>
     </div>
     </DialogBody>
-    <DialogFooter><Focusable flow-children="row" tabIndex={-1} noFocusRing style={{ display: "flex", gap: 8, width: "100%" }}>
+    <DialogFooter><Focusable className="size-viewer-footer" flow-children="row" tabIndex={-1} noFocusRing style={{ display: "flex", gap: 8, width: "100%" }}>
       <DialogButtonPrimary onClick={confirm}>{t("confirm")}</DialogButtonPrimary>
       <DialogButton onClick={closeModal}>{t("cancel")}</DialogButton>
     </Focusable></DialogFooter>
