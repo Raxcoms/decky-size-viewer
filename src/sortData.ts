@@ -87,7 +87,7 @@ export function createSortData(onChange: () => void, onFailure: (error: unknown)
     } catch (error) { onFailure(error); finish(null); }
   });
   const start = (apps: readonly LibraryApp[], mode: LibrarySort | undefined) => {
-    if (!mode || !active) { clear(); return () => {}; }
+    if (!mode || !active) { owner++; clear(); return () => {}; }
     const candidates = apps.filter((app) => mode === "disk" ? isInstalledLocally(app) : !isInstalledLocally(app) && app.appid < 0x80000000);
     const nextKey = `${mode}:${candidates.map((app) => app.appid).join(",")}`;
     const known = (app: LibraryApp) => {
@@ -154,5 +154,5 @@ export function createSortData(onChange: () => void, onFailure: (error: unknown)
       download: download && typeof download === "object" && "download" in download ? download.download : undefined,
       required: typeof required === "number" ? required : undefined };
   };
-  return { start, game, stop() { active = false; clear(); unsubscribe(); writer.stop(); } };
+  return { start, game, stop() { active = false; owner++; clear(); unsubscribe(); writer.stop(); } };
 }
