@@ -173,21 +173,30 @@ function scan(): void {
   const libraryApps = inSearch ? (window as any).collectionStore?.GetCollection?.("type-games")?.allApps : undefined;
   const libraryIds = Array.isArray(libraryApps) ? new Set(libraryApps.map((app: SteamApp) => app.appid)) : new Set<number>();
   assetClasses ||= findClassModule((module) => Boolean(module?.Container && module?.PortraitImage && module?.ShowDemoBanner && module?.DemoBanner)) as Record<string, string> | undefined;
+  const folders = (window as any).installFolderStore?.AllInstallFolders || [];
+  const customColors = settings.advanced_colors[settings.style] === true;
+  const accentColors = customColors ? settings.style_accent_colors[settings.style] || {} : {};
+  const diskColors = customColors ? settings.style_disk_colors[settings.style] || {} : {};
+  const colors = colorsFor(settings.style, settings.style_colors, customColors);
+  const viewports = new Map<Element, DOMRect>();
+  const covers: { root: HTMLElement; app: SteamApp | undefined; visible: boolean; width: number; eligible: boolean }[] = [];
+  // Read cover geometry before changing any badges to avoid repeated layout work.
   for (const image of Array.from(doc.querySelectorAll("._TabContentsScroll img"))) {
     const root = image.parentElement;
     if (!root || !isLibraryArtwork(image, assetClasses?.Container)) continue;
     if (!observedCovers.has(root)) { resizeObserver?.observe(root); observedCovers.add(root); }
     const bounds = root.getBoundingClientRect();
-    const viewport = root.closest("._TabContentsScroll")?.getBoundingClientRect();
+    const scroller = root.closest("._TabContentsScroll");
+    let viewport = scroller && viewports.get(scroller);
+    if (scroller && !viewport) { viewport = scroller.getBoundingClientRect(); viewports.set(scroller, viewport); }
     const visible = bounds.width > 0 && bounds.height > 0 && !!viewport && bounds.bottom > viewport.top && bounds.top < viewport.bottom && bounds.right > viewport.left && bounds.left < viewport.right;
     const app = appForImage(image);
+    covers.push({ root, app, visible, width: root.clientWidth, eligible: !inSearch || (!!image.closest("[role=gridcell]") && !!app && libraryIds.has(app.appid)) });
+  }
+  for (const { root, app, visible, width, eligible } of covers) {
     let badge = root.querySelector<HTMLElement>(`[${attribute}]`);
-    if (!app || (inSearch && (!image.closest("[role=gridcell]") || !libraryIds.has(app.appid)))) { badge?.remove(); continue; }
+    if (!app || !eligible) { badge?.remove(); continue; }
     const lines: { label: string; value: string }[] = [];
-    const folders = (window as any).installFolderStore?.AllInstallFolders || [];
-    const customColors = settings.advanced_colors[settings.style] === true;
-    const accentColors = customColors ? settings.style_accent_colors[settings.style] || {} : {};
-    const diskColors = customColors ? settings.style_disk_colors[settings.style] || {} : {};
     let accentColor = accentColors.unknown || accentDefaults.unknown;
     const installed = isInstalledLocally(app);
     const accentMode = installed ? settings.accent_installed_mode : settings.accent_uninstalled_mode;
@@ -233,8 +242,7 @@ function scan(): void {
     }
     const position = inSearch ? settings.landscape_position : settings.portrait_position;
     const side = isSidePlacement(position);
-    const scale = Math.max(0.3, root.clientWidth / (inSearch ? 300 : 160));
-    const colors = colorsFor(settings.style, settings.style_colors, customColors);
+    const scale = Math.max(0.3, width / (inSearch ? 300 : 160));
     const selectedAccent = accentMode === "hidden" ? "0" : `${settings.accent_thickness}px solid ${accentMode === "solid" ? colors.accent : accentColor}`;
     const appearance = JSON.stringify([inSearch, position, settings.style, colors, selectedAccent, scale]);
     if (badge.dataset.layout !== appearance) {
