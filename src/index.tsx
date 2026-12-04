@@ -1,7 +1,7 @@
 import { colorLabelStyle, panelStyles, swatchStyle } from "./uiStyles";
 import { createSettingsQueue } from "./settingsQueue";
 import { definePlugin } from "@decky/api";
-import { ButtonItem, DropdownItem, Focusable, PanelSection, PanelSectionRow, SliderField, ToggleField, showModal, staticClasses } from "@decky/ui";
+import { ButtonItem, ConfirmModal, DropdownItem, Focusable, PanelSection, PanelSectionRow, SliderField, ToggleField, showModal, staticClasses } from "@decky/ui";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { defaults, getSettings, resetStyleColors, Settings, setSetting, setStyleColor, setAccentColor, setAdvancedColors } from "./api";
 import { startOverlay, updateSettings } from "./overlay";
@@ -18,6 +18,12 @@ function ColorPickerModal({ render, restore, closeModal }: {
   closeModal?: () => void;
 }) {
   return <>{render(() => closeModal?.(), restore)}</>;
+}
+
+function ResetConfirmation({ closeModal, onDismiss, onConfirm }: { closeModal: () => void; onDismiss: () => void; onConfirm: () => void }) {
+  useLayoutEffect(() => () => onDismiss(), []);
+  return <ConfirmModal strTitle={t("resetStyle")} strDescription={t("resetStyleConfirm")}
+    onCancel={closeModal} onOK={() => { onConfirm(); closeModal(); }} />;
 }
 
 type NavigationHandle = { TakeFocus: () => boolean };
@@ -121,8 +127,9 @@ function Content() {
   const folders = (window as any).installFolderStore?.AllInstallFolders || [];
   const disks = disksFor(folders);
   const chooseAccent = (status: AccentStatus | "disk", key: string, label: string, color: string, event: MouseEvent, scope: NavigationHandle | null) => {
+    const style = settings.style;
     openColorPicker((close, restore) => <ColorPicker onDismiss={restore} closeModal={close} title={label}
-      initial={colorParts(color)} onConfirm={(value) => void queueSettings(() => setAccentColor(status, key, value), apply).catch(console.error)} />, event, scope);
+      initial={colorParts(color)} onConfirm={(value) => void queueSettings(() => setAccentColor(style, status, key, value), apply).catch(console.error)} />, event, scope);
   };
   const colors = colorsFor(settings.style, settings.style_colors);
   const labels = { background: "backgroundColor", text: "textColor", accent: "accentColor" } as const;
@@ -185,15 +192,19 @@ function Content() {
     </PanelSectionRow>}
     {advanced && (settings.accent_installed_mode === "dynamic" || settings.accent_uninstalled_mode === "dynamic") && (["installable", "unavailable", "unknown"] as AccentStatus[]).filter((status) => status === "unknown" || settings.accent_uninstalled_mode === "dynamic").map((status) => {
       const label = t(status === "installable" ? "installableColor" : status === "unavailable" ? "unavailableColor" : "unknownColor");
-      const color = settings.accent_colors[status] || accentDefaults[status];
+      const color = settings.style_accent_colors[settings.style]?.[status] || accentDefaults[status];
       return <PanelSectionRow key={status}><ColorButton id={`status:${status}`} onClick={(event, scope) => chooseAccent(status, status, label, color, event, scope)}><span style={colorLabelStyle}><span style={swatchStyle(color)} />{label}</span></ColorButton></PanelSectionRow>;
     })}
     {advanced && settings.accent_installed_mode === "dynamic" && disks.map(({ key, label: name }) => {
       const label = t("diskColor", { disk: name });
-      const color = diskColor(key, folders, settings.disk_colors);
+      const color = diskColor(key, folders, settings.style_disk_colors[settings.style] || {});
       return <PanelSectionRow key={key}><ColorButton id={`disk:${key}`} onClick={(event, scope) => chooseAccent("disk", key, label, color, event, scope)}><span style={colorLabelStyle}><span style={swatchStyle(color)} />{label}</span></ColorButton></PanelSectionRow>;
     })}
-    <PanelSectionRow><ButtonItem layout="below" onClick={() => void queueSettings(() => resetStyleColors(settings.style), apply).catch(console.error)}>{t("resetStyle")}</ButtonItem></PanelSectionRow>
+    {advanced && <PanelSectionRow><ColorButton id="reset:style" onClick={(event, scope) => {
+      const style = settings.style;
+      openColorPicker((close, restore) => <ResetConfirmation closeModal={close} onDismiss={restore}
+        onConfirm={() => void queueSettings(() => resetStyleColors(style), apply).catch(console.error)} />, event, scope);
+    }}>{t("resetStyle")}</ColorButton></PanelSectionRow>}
   </PanelSection>
   </Navigation>;
 }
