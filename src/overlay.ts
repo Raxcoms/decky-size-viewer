@@ -1,3 +1,4 @@
+import { createWorkQueue } from "./workQueue";
 import { requiredSpaceUpdate } from "./requiredSpace";
 import { createCacheWriter } from "./cacheWriter";
 import { appForImage, isLibraryArtwork } from "./steamArtwork";
@@ -13,6 +14,7 @@ import { accentDefaults, colorsFor, diskColor, diskKey, folderForLibrary, isSide
 const attribute = "data-size-viewer";
 const cache = new Map<number, { value: InstalledSize | null; time: number }>();
 const pending = new Set<number>();
+const sizeQueue = createWorkQueue(300);
 const estimates = new Map<string, { value: { download: number } | null; time: number }>();
 const estimatesPending = new Set<string>();
 const details = new Map<number, number | null>();
@@ -123,19 +125,19 @@ function requestSize(id: number): void {
   const entry = cache.get(id);
   if (pending.has(id) || (entry && Date.now() - entry.time < 300000)) return;
   pending.add(id);
-  getInstalledSize(id).then((value) => {
-    if (!active || current !== generation) return;
-    if (value) {
+  sizeQueue.add(async () => {
+    try {
+      const value = await getInstalledSize(id);
+      if (!active || current !== generation) return;
       cache.set(id, { value, time: Date.now() });
       queueCache(`installed:${id}`, value);
-    } else {
-      cache.set(id, { value: null, time: Date.now() });
-      queueCache(`installed:${id}`, null);
+    } catch (error) {
+      console.error("Size Viewer storage scan failed", error);
+      if (active && current === generation) { cache.set(id, { value: null, time: Date.now() }); queueCache(`installed:${id}`, null); }
+    } finally {
+      if (current === generation) { pending.delete(id); if (active) schedule(); }
     }
-  }).catch((error) => {
-    console.error("Size Viewer storage scan failed", error);
-    if (active && current === generation) { cache.set(id, { value: null, time: Date.now() }); queueCache(`installed:${id}`, null); }
-  }).finally(() => { if (current === generation) { pending.delete(id); if (active) schedule(); } });
+  }, () => pending.delete(id));
 }
 
 function scan(): void {
@@ -145,12 +147,21 @@ function scan(): void {
   if (!doc) return;
   if (doc !== documentSeen) {
     observer?.disconnect();
+    documentSeen?.removeEventListener("scroll", schedule, true);
     resizeObserver?.disconnect();
     observedCovers.clear();
     resizeObserver = new ResizeObserver(() => schedule());
     documentSeen = doc;
-    observer = new MutationObserver(() => schedule());
+    observer = new MutationObserver((records) => {
+      if (records.some((record) => {
+        const target = record.target.nodeType === 1 ? record.target as Element : record.target.parentElement;
+        if (target?.closest(`[${attribute}]`)) return false;
+        return record.type !== "childList" || [...record.addedNodes, ...record.removedNodes].some((node) =>
+          !(node.nodeType === 1 && (node as Element).hasAttribute(attribute)));
+      })) schedule();
+    });
     observer.observe(doc.body || doc.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
+    doc.addEventListener("scroll", schedule, { capture: true, passive: true });
   }
   const inLibrary = isLibraryGridRoute(window.location.pathname);
   const inSearch = isLibrarySearchRoute(window.location.pathname);
@@ -166,6 +177,9 @@ function scan(): void {
     const root = image.parentElement;
     if (!root || !isLibraryArtwork(image, assetClasses?.Container)) continue;
     if (!observedCovers.has(root)) { resizeObserver?.observe(root); observedCovers.add(root); }
+    const bounds = root.getBoundingClientRect();
+    const viewport = root.closest("._TabContentsScroll")?.getBoundingClientRect();
+    const visible = bounds.width > 0 && bounds.height > 0 && !!viewport && bounds.bottom > viewport.top && bounds.top < viewport.bottom && bounds.right > viewport.left && bounds.left < viewport.right;
     const app = appForImage(image);
     let badge = root.querySelector<HTMLElement>(`[${attribute}]`);
     if (!app || (inSearch && (!image.closest("[role=gridcell]") || !libraryIds.has(app.appid)))) { badge?.remove(); continue; }
@@ -178,7 +192,7 @@ function scan(): void {
     const installed = isInstalledLocally(app);
     const accentMode = installed ? settings.accent_installed_mode : settings.accent_uninstalled_mode;
     if (installed) {
-      if (settings.installed || settings.disk || accentMode === "dynamic") requestSize(app.appid);
+      if (visible && (settings.installed || settings.disk || accentMode === "dynamic")) requestSize(app.appid);
       const value = cache.get(app.appid)?.value;
       const folder = folderForLibrary(folders, value?.library);
       const key = folder ? diskKey(folder) : "";
@@ -189,7 +203,7 @@ function scan(): void {
         lines.push({ label: t("overlayDrive"), value: folder?.strUserLabel || folder?.strDriveName || library });
       }
     } else if (app.appid < 0x80000000) {
-      if (settings.required || accentMode === "dynamic") requestDetails(app.appid);
+      if (visible && (settings.required || accentMode === "dynamic")) requestDetails(app.appid);
       const status = installStatus(app, details.get(app.appid) ?? undefined, librarySpace || folders);
       accentColor = accentColors[status] || accentDefaults[status];
       if (settings.required) {
@@ -198,7 +212,7 @@ function scan(): void {
       }
       if (settings.download) {
         const platform = app.has_native_linux_binaries ? "linux" : "windows";
-        requestEstimate(app.appid, platform);
+        if (visible) requestEstimate(app.appid, platform);
         const estimate = estimates.get(`${app.appid}:${platform}`)?.value;
         if (estimate) lines.push({ label: t("overlayDownload"), value: `~${formatSize(estimate.download)}` });
       }
@@ -265,7 +279,7 @@ function scan(): void {
 
 function schedule(): void {
   if (timer !== undefined || !active) return;
-  timer = window.setTimeout(() => { timer = undefined; scan(); }, 100);
+  timer = window.setTimeout(() => { timer = undefined; scan(); }, 250);
 }
 
 function refreshLibrarySpace(): void {
@@ -303,18 +317,20 @@ export function startOverlay(initial: Settings): () => void {
     const path = window.location.pathname;
     if (path !== lastPath || !documentSeen) {
       lastPath = path;
+      sizeQueue.clear();
       if (burst !== undefined) window.clearInterval(burst);
       let attempts = 0;
       schedule();
       burst = window.setInterval(() => {
         schedule();
-        if (++attempts >= 20 && burst !== undefined) { window.clearInterval(burst); burst = undefined; }
-      }, 250);
+        if (++attempts >= 10 && burst !== undefined) { window.clearInterval(burst); burst = undefined; }
+      }, 500);
     }
   }, 500);
   return () => {
     active = false;
     generation++;
+    sizeQueue.clear();
     pending.clear();
     estimatesPending.clear();
     refreshingSpace = false;
@@ -324,6 +340,7 @@ export function startOverlay(initial: Settings): () => void {
     routerHook.removePatch("/search", searchPatch);
     cacheWriter.stop();
     observer?.disconnect();
+    documentSeen?.removeEventListener("scroll", schedule, true);
     resizeObserver?.disconnect();
     resizeObserver = undefined;
     observedCovers.clear();
