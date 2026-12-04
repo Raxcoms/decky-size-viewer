@@ -1,5 +1,7 @@
 const english = {
   coverInformation: "Cover information",
+  installedTitles: "Installed titles",
+  uninstalledTitles: "Not installed titles",
   styling: "Styling",
   overlayStyle: "Overlay style",
   portraitPosition: "Portrait cover placement",
@@ -50,6 +52,8 @@ type Translations = Record<TranslationKey, string>;
 
 const brazilian: Translations = {
   coverInformation: "Informações nas capas",
+  installedTitles: "Títulos instalados",
+  uninstalledTitles: "Títulos não instalados",
   styling: "Estilo",
   overlayStyle: "Estilo da sobreposição",
   portraitPosition: "Posição em capas verticais",
@@ -97,6 +101,8 @@ const brazilian: Translations = {
 
 const portuguese: Translations = {
   coverInformation: "Informações nas capas",
+  installedTitles: "Títulos instalados",
+  uninstalledTitles: "Títulos não instalados",
   styling: "Estilo",
   overlayStyle: "Estilo da sobreposição",
   portraitPosition: "Posição em capas verticais",
