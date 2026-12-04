@@ -16,3 +16,10 @@ test("settings operations are applied in request order and recover after errors"
   await queue(async () => 3, (v) => applied.push(v));
   assert.deepEqual(applied, [1, 2, 3]);
 });
+
+test("queued operations receive no unintended arguments", async () => {
+  const queue = createSettingsQueue<number>();
+  let argumentsSeen = -1;
+  await queue(function () { argumentsSeen = arguments.length; return Promise.resolve(1); }, () => {});
+  assert.equal(argumentsSeen, 0);
+});
