@@ -3,6 +3,7 @@ import { createWorkQueue } from "./workQueue";
 import { requiredSpaceUpdate } from "./requiredSpace";
 import { createCacheWriter } from "./cacheWriter";
 import { appForImage, isLibraryArtwork } from "./steamArtwork";
+import { createArtworkCompatibilityCheck } from "./artworkCompatibility";
 import { findClassModule, findSP } from "@decky/ui";
 import { routerHook } from "@decky/api";
 import { CachedValue, getEstimate, getInstalledSize, getSizeCache, InstalledSize, putSizeCache, Settings } from "./api";
@@ -16,6 +17,7 @@ const attribute = "data-size-viewer";
 const cache = new Map<number, { value: InstalledSize | null; time: number }>();
 const pending = new Set<number>();
 const sizeQueue = createWorkQueue<number>(300);
+const artworkCompatibility = createArtworkCompatibilityCheck();
 const estimates = new Map<string, { value: { download: number } | null; time: number }>();
 const estimatesPending = new Set<string>();
 const details = new Map<number, number | null>();
@@ -38,6 +40,7 @@ let librarySpace: any[] | undefined;
 let refreshingSpace = false;
 let assetClasses: Record<string, string> | undefined;
 let failOverlay: ((error: unknown) => void) | undefined;
+let compatibilityTimer: ReturnType<typeof setTimeout> | undefined;
 const measurementListeners = new Set<() => void>();
 
 export function subscribeMeasurements(listener: () => void): () => void {
@@ -211,7 +214,13 @@ function scan(): void {
     if ((!inLibrary && !inSearch) || !badge.closest("._TabContentsScroll") || (inSearch && !badge.closest("[role=gridcell]"))) badge.remove();
   }
   for (const cover of observedCovers) { if (!cover.isConnected) { resizeObserver?.unobserve(cover); observedCovers.delete(cover); } }
-  if (!inLibrary && !inSearch) { sizeQueue.clear(); return; }
+  if (!inLibrary && !inSearch) {
+    artworkCompatibility.reset();
+    if (compatibilityTimer !== undefined) clearTimeout(compatibilityTimer);
+    compatibilityTimer = undefined;
+    sizeQueue.clear();
+    return;
+  }
   const libraryApps = inSearch ? (window as any).collectionStore?.GetCollection?.("type-games")?.allApps : undefined;
   const libraryIds = Array.isArray(libraryApps) ? new Set(libraryApps.map((app: SteamApp) => app.appid)) : new Set<number>();
   assetClasses ||= findClassModule((module) => Boolean(module?.Container && module?.PortraitImage && module?.ShowDemoBanner && module?.DemoBanner)) as Record<string, string> | undefined;
@@ -223,6 +232,8 @@ function scan(): void {
   const viewports = new Map<Element, DOMRect>();
   const covers: { root: HTMLElement; app: SteamApp | undefined; visible: boolean; width: number; eligible: boolean }[] = [];
   // Read cover geometry before changing any badges to avoid repeated layout work.
+  const artworkCandidates = inLibrary ? Array.from(doc.querySelectorAll("._TabContentsScroll img, [role=grid] img")).filter((image) =>
+    image.closest('[role="gridcell"] [role="link"]') && image.getClientRects().length > 0) : [];
   for (const image of Array.from(doc.querySelectorAll("._TabContentsScroll img"))) {
     const root = image.parentElement;
     if (!root || !isLibraryArtwork(image, assetClasses?.Container)) continue;
@@ -234,6 +245,15 @@ function scan(): void {
     const visible = bounds.width > 0 && bounds.height > 0 && !!viewport && bounds.bottom > viewport.top && bounds.top < viewport.bottom && bounds.right > viewport.left && bounds.left < viewport.right;
     const app = appForImage(image);
     covers.push({ root, app, visible, width: root.clientWidth, eligible: !inSearch || (!!image.closest("[role=gridcell]") && !!app && libraryIds.has(app.appid)) });
+  }
+  const recognized = covers.some((cover) => cover.visible && cover.app);
+  if (inLibrary && !artworkCompatibility.observe(artworkCandidates.length, recognized ? 1 : 0, Date.now()))
+    throw new Error("Steam library artwork could not be identified");
+  if (inLibrary && artworkCandidates.length && !recognized) {
+    if (compatibilityTimer === undefined) compatibilityTimer = setTimeout(() => { compatibilityTimer = undefined; schedule(); }, 1000);
+  } else if (compatibilityTimer !== undefined) {
+    clearTimeout(compatibilityTimer);
+    compatibilityTimer = undefined;
   }
   const visibleInstalled = new Set(covers.filter(({ app, visible, eligible }) => visible && eligible && app && isInstalledLocally(app)).map(({ app }) => app!.appid));
   sizeQueue.retain(visibleInstalled);
@@ -393,6 +413,9 @@ export function startOverlay(initial: Settings, onFailure: (error: unknown) => v
     if (burst !== undefined) window.clearInterval(burst);
     burst = undefined;
     lastPath = "";
+    artworkCompatibility.reset();
+    if (compatibilityTimer !== undefined) clearTimeout(compatibilityTimer);
+    compatibilityTimer = undefined;
     failOverlay = undefined;
   };
   failOverlay = (error) => { try { stop(); } finally { onFailure(error); } };
@@ -410,6 +433,7 @@ export function startOverlay(initial: Settings, onFailure: (error: unknown) => v
         if (Date.now() - lastRefresh >= 30000) { lastRefresh = Date.now(); refreshLibrarySpace(); schedule(); }
         const path = window.location.pathname;
         if (path !== lastPath || !documentSeen) {
+          if (path !== lastPath) artworkCompatibility.reset();
           lastPath = path;
           sizeQueue.clear();
           if (burst !== undefined) window.clearInterval(burst);
