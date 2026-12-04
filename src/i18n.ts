@@ -1,4 +1,11 @@
 const english = {
+  librarySorting: "Library sorting",
+  customSort: "Custom sort options",
+  customSortDescription: "Add size and disk sorts to the Steam library",
+  settingsLoadFailure: "Settings could not be loaded.",
+  settingsSaveFailure: "Settings could not be saved.",
+  sortFailure: "Custom sorting was disabled because it could not work with the current Steam interface.",
+  overlayFailure: "Cover information was disabled because it could not work with the current Steam interface. Reload the plugin to retry.",
   sortDownload: "Download size",
   sortRequired: "Required space",
   sortDisk: "Disk and installed size",
@@ -68,6 +75,13 @@ type TranslationKey = keyof typeof english;
 type Translations = Record<TranslationKey, string>;
 
 const brazilian: Translations = {
+  librarySorting: "Ordenação da biblioteca",
+  customSort: "Opções de ordenação personalizadas",
+  customSortDescription: "Adiciona ordenação por tamanho e disco à biblioteca Steam",
+  settingsLoadFailure: "Não foi possível carregar as configurações.",
+  settingsSaveFailure: "Não foi possível salvar as configurações.",
+  sortFailure: "A ordenação personalizada foi desativada porque não funcionou com a interface atual da Steam.",
+  overlayFailure: "As informações nas capas foram desativadas porque não funcionaram com a interface atual da Steam. Reinicie o plugin para tentar novamente.",
   sortDownload: "Tamanho do download",
   sortRequired: "Espaço necessário",
   sortDisk: "Disco e tamanho instalado",
@@ -134,6 +148,13 @@ const brazilian: Translations = {
 };
 
 const portuguese: Translations = {
+  librarySorting: "Ordenação da biblioteca",
+  customSort: "Opções de ordenação personalizadas",
+  customSortDescription: "Adiciona ordenação por tamanho e disco à biblioteca Steam",
+  settingsLoadFailure: "Não foi possível carregar as definições.",
+  settingsSaveFailure: "Não foi possível guardar as definições.",
+  sortFailure: "A ordenação personalizada foi desativada porque não funcionou com a interface atual da Steam.",
+  overlayFailure: "As informações nas capas foram desativadas porque não funcionaram com a interface atual da Steam. Reinicie o plugin para tentar novamente.",
   sortDownload: "Tamanho da transferência",
   sortRequired: "Espaço necessário",
   sortDisk: "Disco e tamanho instalado",

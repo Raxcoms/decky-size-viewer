@@ -26,12 +26,14 @@ For non-Steam shortcuts, Steam does not reliably identify the game directory. Wh
 
 ## Sort your library
 
-Open Steam's library sort menu and choose one of the Size Viewer options:
+Enable **Custom sort options** in the Size Viewer panel, then open Steam's library sort menu and choose one of the Size Viewer options:
 
 - **Download size** or **Required space** orders uninstalled games from largest to smallest, grouped by size.
 - **Disk and installed size** groups locally installed games by disk and orders each group by size.
 
-Size Viewer displays cached values first and refreshes information in the background while a custom sort is selected. Games without enough information appear in an unknown section. Download estimates and non-Steam shortcuts have the limitations described above. Choose a regular Steam sort to return to its normal ordering.
+Size Viewer displays cached values first and refreshes information in the background while a custom sort is selected. Games without enough information appear in an unknown section. Download estimates and non-Steam shortcuts have the limitations described above. Choose a regular Steam sort to return to its normal ordering. Turn off **Custom sort options** to remove the Size Viewer options and use Steam's normal sorting.
+
+If a Steam update prevents the custom sorts from working, Size Viewer disables them and shows a notification. You can try enabling them again after updating the plugin.
 
 ## Customize the overlay
 

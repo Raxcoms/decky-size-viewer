@@ -36,6 +36,7 @@ let generation = 0;
 let librarySpace: any[] | undefined;
 let refreshingSpace = false;
 let assetClasses: Record<string, string> | undefined;
+let failOverlay: ((error: unknown) => void) | undefined;
 const measurementListeners = new Set<() => void>();
 
 export function subscribeMeasurements(listener: () => void): () => void {
@@ -328,7 +329,10 @@ function scan(): void {
 
 function schedule(): void {
   if (timer !== undefined || !active) return;
-  timer = window.setTimeout(() => { timer = undefined; scan(); }, 250);
+  timer = window.setTimeout(() => {
+    timer = undefined;
+    try { scan(); } catch (error) { failOverlay?.(error); }
+  }, 250);
 }
 
 function refreshLibrarySpace(): void {
@@ -336,47 +340,23 @@ function refreshLibrarySpace(): void {
   const api = (window as any).SteamClient?.InstallFolder;
   if (refreshingSpace || !api?.GetInstallFolders) return;
   refreshingSpace = true;
-  void Promise.resolve(api.GetInstallFolders()).then((folders) => {
+  void Promise.resolve().then(() => api.GetInstallFolders()).then((folders) => {
     if (active && current === generation && Array.isArray(folders)) { librarySpace = folders; schedule(); }
   }).catch((error) => console.error("Size Viewer could not refresh library space", error))
     .finally(() => { if (current === generation) refreshingSpace = false; });
 }
 
 export function updateSettings(value: Settings): void { settings = value; schedule(); }
-export function startOverlay(initial: Settings): () => void {
+export function startOverlay(initial: Settings, onFailure: (error: unknown) => void): () => void {
   settings = initial;
   generation++;
   active = true;
-  cacheWriter.start();
-  const unsubscribeLocale = subscribeLocale(schedule);
-  const libraryPatch = routerHook.addPatch("/library", (props) => {
-    schedule();
-    return props;
-  });
-  const searchPatch = routerHook.addPatch("/search", (props) => {
-    schedule();
-    return props;
-  });
-  loadCachedSizes();
-  refreshLibrarySpace();
-  schedule();
-  let lastRefresh = Date.now();
-  poll = window.setInterval(() => {
-    if (Date.now() - lastRefresh >= 30000) { lastRefresh = Date.now(); refreshLibrarySpace(); schedule(); }
-    const path = window.location.pathname;
-    if (path !== lastPath || !documentSeen) {
-      lastPath = path;
-      sizeQueue.clear();
-      if (burst !== undefined) window.clearInterval(burst);
-      let attempts = 0;
-      schedule();
-      burst = window.setInterval(() => {
-        schedule();
-        if (++attempts >= 10 && burst !== undefined) { window.clearInterval(burst); burst = undefined; }
-      }, 500);
-    }
-  }, 500);
-  return () => {
+  let unsubscribeLocale = () => {};
+  let libraryPatch: ReturnType<typeof routerHook.addPatch> | undefined;
+  let searchPatch: ReturnType<typeof routerHook.addPatch> | undefined;
+  const cleanup = (operation: () => void) => { try { operation(); } catch (error) { console.error(error); } };
+  const stop = () => {
+    if (!active) return;
     active = false;
     generation++;
     sizeQueue.clear();
@@ -384,17 +364,17 @@ export function startOverlay(initial: Settings): () => void {
     estimatesPending.clear();
     refreshingSpace = false;
     librarySpace = undefined;
-    unsubscribeLocale();
-    routerHook.removePatch("/library", libraryPatch);
-    routerHook.removePatch("/search", searchPatch);
+    cleanup(unsubscribeLocale);
+    if (libraryPatch) cleanup(() => routerHook.removePatch("/library", libraryPatch!));
+    if (searchPatch) cleanup(() => routerHook.removePatch("/search", searchPatch!));
     cacheWriter.stop();
     observer?.disconnect();
     documentSeen?.removeEventListener("scroll", schedule, true);
     resizeObserver?.disconnect();
     resizeObserver = undefined;
     observedCovers.clear();
-    documentSeen?.querySelectorAll(`[${attribute}]`).forEach((badge) => badge.remove());
-    subscriptions.forEach((subscription) => { window.clearTimeout(subscription.timer); subscription.unregister(); });
+    cleanup(() => { documentSeen?.querySelectorAll(`[${attribute}]`).forEach((badge) => badge.remove()); });
+    subscriptions.forEach((subscription) => { window.clearTimeout(subscription.timer); cleanup(subscription.unregister); });
     subscriptions.clear();
     details.clear();
     detailChecks.clear();
@@ -405,8 +385,39 @@ export function startOverlay(initial: Settings): () => void {
     if (timer !== undefined) window.clearTimeout(timer);
     timer = undefined;
     if (poll !== undefined) window.clearInterval(poll);
+    poll = undefined;
     if (burst !== undefined) window.clearInterval(burst);
     burst = undefined;
     lastPath = "";
+    failOverlay = undefined;
   };
+  failOverlay = (error) => { stop(); onFailure(error); };
+  try {
+    cacheWriter.start();
+    unsubscribeLocale = subscribeLocale(schedule);
+    libraryPatch = routerHook.addPatch("/library", (props) => { schedule(); return props; });
+    searchPatch = routerHook.addPatch("/search", (props) => { schedule(); return props; });
+    loadCachedSizes();
+    refreshLibrarySpace();
+    schedule();
+    let lastRefresh = Date.now();
+    poll = window.setInterval(() => {
+      try {
+        if (Date.now() - lastRefresh >= 30000) { lastRefresh = Date.now(); refreshLibrarySpace(); schedule(); }
+        const path = window.location.pathname;
+        if (path !== lastPath || !documentSeen) {
+          lastPath = path;
+          sizeQueue.clear();
+          if (burst !== undefined) window.clearInterval(burst);
+          let attempts = 0;
+          schedule();
+          burst = window.setInterval(() => {
+            schedule();
+            if (++attempts >= 10 && burst !== undefined) { window.clearInterval(burst); burst = undefined; }
+          }, 500);
+        }
+      } catch (error) { failOverlay?.(error); }
+    }, 500);
+  } catch (error) { failOverlay(error); }
+  return stop;
 }

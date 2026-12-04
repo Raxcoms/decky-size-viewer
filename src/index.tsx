@@ -1,6 +1,6 @@
 import { colorLabelStyle, panelStyles, swatchStyle } from "./uiStyles";
 import { createSettingsQueue } from "./settingsQueue";
-import { definePlugin } from "@decky/api";
+import { definePlugin, toaster } from "@decky/api";
 import { ButtonItem, ConfirmModal, DropdownItem, Focusable, PanelSection, PanelSectionRow, SliderField, ToggleField, showModal, staticClasses } from "@decky/ui";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { defaults, getSettings, resetStyleColors, Settings, setSetting, setStyleColor, setAccentColor, setAdvancedColors } from "./api";
@@ -69,6 +69,37 @@ function ColorButton({ id, onClick, children }: { id: string; onClick: (event: M
 
 let panelSettings: Settings = defaults;
 const queueSettings = createSettingsQueue<Settings>();
+const settingsListeners = new Set<(settings: Settings) => void>();
+let pluginActive = false;
+let stopSorting: (() => void) | undefined;
+
+function notifyFailure(message: string, error: unknown): void {
+  console.error("Size Viewer", error);
+  try { toaster.toast({ title: "Size Viewer", body: message }); } catch (toastError) { console.error(toastError); }
+}
+
+function sortingFailed(error: unknown): void {
+  if (!pluginActive) return;
+  notifyFailure(t("sortFailure"), error);
+  applyPluginSettings({ ...panelSettings, custom_sort: false });
+  void queueSettings(() => setSetting("custom_sort", false), applyPluginSettings).catch((saveError) => {
+    notifyFailure(t("settingsSaveFailure"), saveError);
+  });
+}
+
+function applyPluginSettings(next: Settings): void {
+  panelSettings = next;
+  updateSettings(next);
+  if (pluginActive && next.custom_sort && !stopSorting) {
+    try { stopSorting = startLibrarySorting(sortingFailed); }
+    catch (error) { queueMicrotask(() => sortingFailed(error)); }
+  } else if ((!pluginActive || !next.custom_sort) && stopSorting) {
+    const stop = stopSorting;
+    stopSorting = undefined;
+    try { stop(); } catch (error) { console.error(error); }
+  }
+  settingsListeners.forEach((listener) => listener(next));
+}
 
 function rememberSelector(event: React.MouseEvent<HTMLDivElement>) {
   const button = (event.target as Element).closest('[role="combobox"]');
@@ -83,7 +114,11 @@ function Content() {
   const [settings, setSettings] = useState<Settings>(() => panelSettings);
   const navigation = useRef<NavigationHandle>(null);
   const advanced = settings.advanced_colors[settings.style] ?? false;
-  useEffect(() => { void queueSettings(getSettings, (value) => { panelSettings = value; setSettings(value); }).catch(console.error); }, []);
+  useEffect(() => {
+    settingsListeners.add(setSettings);
+    void queueSettings(getSettings, applyPluginSettings).catch((error) => notifyFailure(t("settingsLoadFailure"), error));
+    return () => { settingsListeners.delete(setSettings); };
+  }, []);
   useLayoutEffect(() => {
     const pending = pendingFocus;
     if (!pending) return;
@@ -113,10 +148,10 @@ function Content() {
       target.ownerDocument.defaultView?.setTimeout(() => { restoringPanel = false; }, 700);
     });
   });
-  const change = (key: "installed" | "disk" | "required" | "download" | "style" | "portrait_position" | "landscape_position" | "accent_installed_mode" | "accent_uninstalled_mode" | "accent_thickness", value: boolean | number | OverlayStyle | Placement | AccentMode) => {
-    void queueSettings(() => setSetting(key, value), apply).catch(console.error);
+  const change = (key: "installed" | "disk" | "required" | "download" | "custom_sort" | "style" | "portrait_position" | "landscape_position" | "accent_installed_mode" | "accent_uninstalled_mode" | "accent_thickness", value: boolean | number | OverlayStyle | Placement | AccentMode) => {
+    void queueSettings(() => setSetting(key, value), apply).catch((error) => notifyFailure(t("settingsSaveFailure"), error));
   };
-  const apply = (next: Settings) => { panelSettings = next; setSettings(next); updateSettings(next); };
+  const apply = (next: Settings) => { applyPluginSettings(next); setSettings(next); };
   const chooseColor = (role: ColorRole, event: MouseEvent, scope: NavigationHandle | null) => {
     const style = settings.style;
     const [h, saturation, lightness, alpha] = colorParts(colorsFor(style, settings.style_colors)[role]);
@@ -149,6 +184,9 @@ function Content() {
   <PanelSection title={t("uninstalledTitles")}>
     <PanelSectionRow><ToggleField label={t("requiredSpace")} description={t("requiredDescription")} checked={settings.required} onChange={(value) => change("required", value)} /></PanelSectionRow>
     <PanelSectionRow><ToggleField label={t("downloadEstimate")} description={t("depotDescription")} checked={settings.download} onChange={(value) => change("download", value)} /></PanelSectionRow>
+  </PanelSection>
+  <PanelSection title={t("librarySorting")}>
+    <PanelSectionRow><ToggleField label={t("customSort")} description={t("customSortDescription")} checked={settings.custom_sort} onChange={(value) => change("custom_sort", value)} /></PanelSectionRow>
   </PanelSection>
   <PanelSection title={t("styling")}>
     <div className="size-viewer-selectors">
@@ -212,8 +250,8 @@ function Content() {
 
 export default definePlugin(() => {
   const stopLocale = startLocale();
-  const stop = startOverlay(defaults);
-  const stopSorting = startLibrarySorting();
-  void queueSettings(getSettings, (value) => { panelSettings = value; updateSettings(value); }).catch(console.error);
-  return { name: "Size Viewer", titleView: <div className={staticClasses.Title}>Size Viewer</div>, content: <Content />, icon: <svg width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="1" fill="none" stroke="currentColor" strokeWidth="2" /><rect x="7" y="7" width="10" height="10" fill="currentColor" /></svg>, onDismount: () => { stopSorting(); stop(); stopLocale(); } };
+  pluginActive = true;
+  const stop = startOverlay(defaults, (error) => notifyFailure(t("overlayFailure"), error));
+  void queueSettings(getSettings, applyPluginSettings).catch((error) => notifyFailure(t("settingsLoadFailure"), error));
+  return { name: "Size Viewer", titleView: <div className={staticClasses.Title}>Size Viewer</div>, content: <Content />, icon: <svg width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="1" fill="none" stroke="currentColor" strokeWidth="2" /><rect x="7" y="7" width="10" height="10" fill="currentColor" /></svg>, onDismount: () => { pluginActive = false; if (stopSorting) { stopSorting(); stopSorting = undefined; } stop(); stopLocale(); } };
 });
