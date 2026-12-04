@@ -20,6 +20,7 @@ const estimates = new Map<string, { value: { download: number } | null; time: nu
 const estimatesPending = new Set<string>();
 const details = new Map<number, number | null>();
 const detailChecks = new Map<number, number>();
+const detailVersions = new Map<number, number>();
 const cacheWriter = createCacheWriter<CachedValue>(putSizeCache, (error) => console.error("Size Viewer could not save cached sizes", error));
 const subscriptions = new Map<number, { unregister: () => void; timer: number }>();
 let settings: Settings;
@@ -53,15 +54,16 @@ export function overlayMeasurements(app: SteamApp) {
 function measurementsChanged(): void { measurementListeners.forEach((listener) => listener()); }
 
 export function applySortMeasurement(app: SteamApp, mode: "disk" | "download" | "required", value: CachedValue): void {
-  if (!active || value === null) return;
+  if (!active) return;
   let changed = false;
-  if (mode === "required" && typeof value === "number") {
+  if (mode === "required" && (typeof value === "number" || value === null)) {
+    detailVersions.set(app.appid, (detailVersions.get(app.appid) || 0) + 1);
     changed = details.get(app.appid) !== value;
     details.set(app.appid, value);
-  } else if (mode === "disk" && typeof value === "object" && "bytes" in value) {
+  } else if (mode === "disk" && value !== null && typeof value === "object" && "bytes" in value) {
     changed = JSON.stringify(cache.get(app.appid)?.value) !== JSON.stringify(value);
     cache.set(app.appid, { value, time: Date.now() });
-  } else if (mode === "download" && typeof value === "object" && "download" in value) {
+  } else if (mode === "download" && value !== null && typeof value === "object" && "download" in value) {
     const key = `${app.appid}:${app.has_native_linux_binaries ? "linux" : "windows"}`;
     changed = JSON.stringify(estimates.get(key)?.value) !== JSON.stringify(value);
     estimates.set(key, { value, time: Date.now() });
@@ -105,6 +107,7 @@ function requestDetails(id: number): void {
   detailChecks.set(id, Date.now());
   try {
     let unavailable = false;
+    const version = detailVersions.get(id) || 0;
     const subscription = apps.RegisterForAppDetails(id, (value: any) => {
       if (!active || current !== generation) return;
       const bytes = requiredSpaceUpdate(value?.lDiskSpaceRequiredBytes);
@@ -121,7 +124,7 @@ function requestDetails(id: number): void {
       const timer = window.setTimeout(() => {
         subscription.unregister();
         subscriptions.delete(id);
-        if (active && current === generation && unavailable) {
+        if (active && current === generation && unavailable && (detailVersions.get(id) || 0) === version) {
           details.set(id, null);
           measurementsChanged();
           queueCache(`required:${id}`, null);
@@ -378,6 +381,7 @@ export function startOverlay(initial: Settings, onFailure: (error: unknown) => v
     subscriptions.clear();
     details.clear();
     detailChecks.clear();
+    detailVersions.clear();
     cache.clear();
     estimates.clear();
     observer = undefined;

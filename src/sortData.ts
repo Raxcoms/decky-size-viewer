@@ -1,6 +1,8 @@
 import { LibrarySort, SortableGame, preferLive } from "./librarySort";
 import { getEstimate, getInstalledSize, getSizeCache, putSizeCache, CachedValue } from "./api";
 import { createCacheWriter } from "./cacheWriter";
+import { requiredSpaceUpdate } from "./requiredSpace";
+import { needsSortRefresh } from "./sortRefresh";
 import { isInstalledLocally, SteamApp } from "./steam";
 import { applySortMeasurement, overlayMeasurements, subscribeMeasurements } from "./overlay";
 
@@ -8,6 +10,7 @@ export interface LibraryApp extends SteamApp { display_name?: string }
 
 export function createSortData(onChange: () => void, onFailure: (error: unknown) => void) {
   const values = new Map<string, CachedValue>();
+  const checked = new Map<string, number>();
   const writer = createCacheWriter<CachedValue>(putSizeCache, console.error, 5000);
   let generation = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -29,7 +32,7 @@ export function createSortData(onChange: () => void, onFailure: (error: unknown)
   const record = (key: string, value: CachedValue) => {
     if (JSON.stringify(values.get(key)) === JSON.stringify(value)) return;
     values.set(key, value);
-    if (value !== null) writer.put(key, value);
+    writer.put(key, value);
     onChange();
   };
   const clear = () => {
@@ -41,9 +44,10 @@ export function createSortData(onChange: () => void, onFailure: (error: unknown)
     activeSubscription = undefined;
     jobKey = "";
   };
-  const required = (app: LibraryApp) => new Promise<number | null>((resolve) => {
+  const required = (app: LibraryApp) => new Promise<number | null | undefined>((resolve) => {
     let done = false;
-    const finish = (value: number | null) => {
+    let unavailable = false;
+    const finish = (value: number | null | undefined) => {
       if (done) return;
       done = true;
       clearTimeout(timeout);
@@ -52,8 +56,8 @@ export function createSortData(onChange: () => void, onFailure: (error: unknown)
       cancelDetails = undefined;
       resolve(value);
     };
-    const timeout = setTimeout(() => finish(null), 4000);
-    cancelDetails = () => finish(null);
+    const timeout = setTimeout(() => finish(unavailable ? null : undefined), 4000);
+    cancelDetails = () => finish(undefined);
     const api = (window as any).SteamClient?.Apps;
     if (typeof api?.RegisterForAppDetails !== "function") {
       onFailure(new Error("Steam app details are unavailable"));
@@ -61,8 +65,9 @@ export function createSortData(onChange: () => void, onFailure: (error: unknown)
     }
     try {
       activeSubscription = api.RegisterForAppDetails(app.appid, (detail: any) => {
-        const size = Number(detail?.lDiskSpaceRequiredBytes);
-        if (Number.isSafeInteger(size) && size > 0) finish(size);
+        const size = requiredSpaceUpdate(detail?.lDiskSpaceRequiredBytes);
+        if (size === null) unavailable = true;
+        else if (size !== undefined) finish(size);
       });
       if (done) { try { activeSubscription?.unregister?.(); } catch (error) { console.error(error); } activeSubscription = undefined; }
       else if (typeof activeSubscription?.unregister !== "function") {
@@ -92,15 +97,23 @@ export function createSortData(onChange: () => void, onFailure: (error: unknown)
       timer = setTimeout(async () => {
         timer = undefined;
         const app = candidates[index++];
+        const key = keyFor(app, mode);
+        if (!needsSortRefresh(checked.get(key), Date.now())) { next(); return; }
         try {
           const value = mode === "disk" ? await getInstalledSize(app.appid)
             : mode === "download" ? await getEstimate(app.appid, app.has_native_linux_binaries ? "linux" : "windows")
               : await required(app);
-          if (active && token === generation && value !== null) {
-            record(keyFor(app, mode), value);
-            applySortMeasurement(app, mode, value);
+          if (active && token === generation) {
+            checked.set(key, Date.now());
+            if (value !== undefined && (value !== null || mode === "required")) {
+              record(key, value);
+              applySortMeasurement(app, mode, value);
+            }
           }
-        } catch (error) { console.error("Size Viewer could not refresh sort data", error); }
+        } catch (error) {
+          if (active && token === generation) checked.set(key, Date.now());
+          console.error("Size Viewer could not refresh sort data", error);
+        }
         next();
       }, 500);
     };
