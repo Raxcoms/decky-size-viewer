@@ -3,6 +3,7 @@ import { getEstimate, getInstalledSize, getSizeCache, putSizeCache, CachedValue 
 import { createCacheWriter } from "./cacheWriter";
 import { requiredSpaceUpdate } from "./requiredSpace";
 import { createSortFreshness } from "./sortRefresh";
+import { nextStaleIndex } from "./sortScheduler";
 import { isInstalledLocally, SteamApp } from "./steam";
 import { applySortMeasurement, overlayMeasurements, subscribeMeasurements } from "./overlay";
 
@@ -61,14 +62,12 @@ export function createSortData(onChange: () => void, onFailure: (error: unknown)
       if (done) return;
       done = true;
       clearTimeout(timeout);
-      if (unavailableTimer !== undefined) clearTimeout(unavailableTimer);
       try { activeSubscription?.unregister?.(); } catch (error) { console.error(error); }
       activeSubscription = undefined;
       cancelDetails = undefined;
       resolve(value);
     };
-    const timeout = setTimeout(() => finish(undefined), 4000);
-    let unavailableTimer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = setTimeout(() => finish(unavailable ? null : undefined), 10000);
     cancelDetails = () => finish(undefined);
     const api = (window as any).SteamClient?.Apps;
     if (typeof api?.RegisterForAppDetails !== "function") {
@@ -80,7 +79,6 @@ export function createSortData(onChange: () => void, onFailure: (error: unknown)
         const size = requiredSpaceUpdate(detail?.lDiskSpaceRequiredBytes);
         if (size === null) {
           unavailable = true;
-          if (unavailableTimer === undefined) unavailableTimer = setTimeout(() => finish(unavailable ? null : undefined), 500);
         } else if (size !== undefined) {
           unavailable = false;
           finish(size);
@@ -111,6 +109,7 @@ export function createSortData(onChange: () => void, onFailure: (error: unknown)
     let index = 0;
     const next = () => {
       if (!active || token !== generation) return;
+      index = nextStaleIndex(candidates, index, (app) => freshness.needsRefresh(keyFor(app, mode), Date.now()));
       if (index >= candidates.length) {
         const delay = freshness.nextDelay(candidates.map((app) => keyFor(app, mode)), Date.now());
         if (delay !== undefined) timer = setTimeout(() => { timer = undefined; index = 0; next(); }, delay);
@@ -120,7 +119,6 @@ export function createSortData(onChange: () => void, onFailure: (error: unknown)
         timer = undefined;
         const app = candidates[index++];
         const key = keyFor(app, mode);
-        if (!freshness.needsRefresh(key, Date.now())) { next(); return; }
         try {
           const value = mode === "disk" ? await getInstalledSize(app.appid)
             : mode === "download" ? await getEstimate(app.appid, app.has_native_linux_binaries ? "linux" : "windows")

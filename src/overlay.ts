@@ -234,8 +234,10 @@ function scan(): void {
   const covers: { root: HTMLElement; app: SteamApp | undefined; visible: boolean; width: number; eligible: boolean }[] = [];
   // Read cover geometry before changing any badges to avoid repeated layout work.
   const probeArtwork = shouldProbeLibraryArtwork(window.location.pathname, inLibrary);
-  const artworkCandidates = probeArtwork ? Array.from(doc.querySelectorAll("._TabContentsScroll img, [role=grid] img")).filter((image) =>
-    image.closest('[role="gridcell"] [role="link"]') && image.getClientRects().length > 0) : [];
+  const artworkCandidates = probeArtwork ? Array.from(doc.querySelectorAll("._TabContentsScroll img, [role=grid] img")).filter((image) => {
+    const bounds = image.getBoundingClientRect();
+    return bounds.width >= 60 && bounds.height >= 60 && bounds.width / bounds.height >= 0.4 && bounds.width / bounds.height <= 2.5;
+  }) : [];
   for (const image of Array.from(doc.querySelectorAll("._TabContentsScroll img"))) {
     const root = image.parentElement;
     if (!root || !isLibraryArtwork(image, assetClasses?.Container)) continue;
