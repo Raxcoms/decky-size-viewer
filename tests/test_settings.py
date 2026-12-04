@@ -8,6 +8,26 @@ from pathlib import Path
 
 
 class SettingsTests(unittest.IsolatedAsyncioTestCase):
+    async def test_legacy_colors_enable_advanced_but_new_disabled_settings_stay_disabled(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            sys.modules["decky"] = types.SimpleNamespace(DECKY_PLUGIN_SETTINGS_DIR=str(root), DECKY_PLUGIN_RUNTIME_DIR=str(root))
+            module = importlib.import_module("main")
+            path = root / "settings.json"
+            color = "hsla(120, 50%, 50%, 1)"
+            path.write_text(json.dumps({"style": "glass", "advanced_colors": {"glass": False}, "style_colors": {"glass": {"text": color}}, "accent_colors": {"installable": color}}))
+            plugin = module.Plugin()
+            await plugin._main()
+            self.assertTrue(plugin.settings["advanced_colors"]["glass"])
+            self.assertEqual(plugin.settings["style_accent_colors"]["glass"]["installable"], color)
+            await plugin.set_advanced_colors("glass", False)
+            restored = module.Plugin()
+            await restored._main()
+            self.assertFalse(restored.settings["advanced_colors"]["glass"])
+            self.assertEqual(restored.settings["style_colors"]["glass"]["text"], color)
+            sys.modules.pop("main", None)
+            sys.modules.pop("decky", None)
+
     async def test_existing_settings_migrate_and_style_colors_reset_independently(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

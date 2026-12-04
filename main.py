@@ -56,8 +56,9 @@ class Plugin:
                     "background": "hsla(0, 0%, 0%, 1)", "text": "hsla(0, 0%, 100%, 1)",
                     "accent": "hsla(45, 100%, 55%, 1)", **solid,
                 }
+            legacy_color_settings = "style_accent_colors" not in saved and "style_disk_colors" not in saved
             for style, colors in self.settings["style_colors"].items():
-                if colors and style not in self.settings["advanced_colors"]:
+                if colors and (legacy_color_settings or style not in self.settings["advanced_colors"]):
                     self.settings["advanced_colors"][style] = True
             for key in ("accent_installed_mode", "accent_uninstalled_mode"):
                 mode = saved.get(key, saved.get("accent_mode"))
@@ -65,6 +66,9 @@ class Plugin:
                     self.settings[key] = mode
             self.settings["accent_colors"] = valid_accent_colors(saved.get("accent_colors"))
             self.settings["disk_colors"] = valid_accent_colors(saved.get("disk_colors"), disk=True)
+            if legacy_color_settings and (self.settings["accent_colors"] or self.settings["disk_colors"]):
+                for style in STYLES:
+                    self.settings["advanced_colors"][style] = True
             for field, legacy, disk in (("style_accent_colors", "accent_colors", False), ("style_disk_colors", "disk_colors", True)):
                 value = saved.get(field)
                 if isinstance(value, dict):
