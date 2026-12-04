@@ -1,3 +1,4 @@
+import { createSettingsQueue } from "./settingsQueue";
 import { definePlugin } from "@decky/api";
 import { ButtonItem, DropdownItem, Focusable, PanelSection, PanelSectionRow, SliderField, ToggleField, showModal, staticClasses } from "@decky/ui";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -58,13 +59,14 @@ function ColorButton({ onClick, children }: { onClick: (event: MouseEvent, navig
 }
 
 let panelSettings: Settings = defaults;
+const queueSettings = createSettingsQueue<Settings>();
 
 function Content() {
   useSyncExternalStore(subscribeLocale, getLocale);
   const [settings, setSettings] = useState<Settings>(() => panelSettings);
   const navigation = useRef<NavigationHandle>(null);
   const advanced = settings.advanced_colors[settings.style] ?? false;
-  useEffect(() => { void getSettings().then((value) => { panelSettings = value; setSettings(value); }).catch(console.error); }, []);
+  useEffect(() => { void queueSettings(getSettings, (value) => { panelSettings = value; setSettings(value); }).catch(console.error); }, []);
   useLayoutEffect(() => {
     const pending = pendingFocus;
     if (!pending) return;
@@ -91,7 +93,7 @@ function Content() {
     });
   });
   const change = (key: "installed" | "disk" | "required" | "download" | "style" | "portrait_position" | "landscape_position" | "accent_installed_mode" | "accent_uninstalled_mode" | "accent_thickness", value: boolean | number | OverlayStyle | Placement | AccentMode) => {
-    void setSetting(key, value).then(apply).catch(console.error);
+    void queueSettings(() => setSetting(key, value), apply).catch(console.error);
   };
   const apply = (next: Settings) => { panelSettings = next; setSettings(next); updateSettings(next); };
   const chooseColor = (role: ColorRole, event: MouseEvent, scope: NavigationHandle | null) => {
@@ -100,13 +102,13 @@ function Content() {
     const labels = { background: "backgroundColor", text: "textColor", accent: "accentColor" } as const;
     openColorPicker((close, restore) => <ColorPicker onDismiss={restore} closeModal={close} title={t(labels[role])}
       initial={[h, saturation, lightness, alpha]}
-      onConfirm={(color) => void setStyleColor(style, role, color).then(apply).catch(console.error)} />, event, scope);
+      onConfirm={(color) => void queueSettings(() => setStyleColor(style, role, color), apply).catch(console.error)} />, event, scope);
   };
   const folders = (window as any).installFolderStore?.AllInstallFolders || [];
   const disks = disksFor(folders);
   const chooseAccent = (status: AccentStatus | "disk", key: string, label: string, color: string, event: MouseEvent, scope: NavigationHandle | null) => {
     openColorPicker((close, restore) => <ColorPicker onDismiss={restore} closeModal={close} title={label}
-      initial={colorParts(color)} onConfirm={(value) => void setAccentColor(status, key, value).then(apply).catch(console.error)} />, event, scope);
+      initial={colorParts(color)} onConfirm={(value) => void queueSettings(() => setAccentColor(status, key, value), apply).catch(console.error)} />, event, scope);
   };
   const colors = colorsFor(settings.style, settings.style_colors);
   const labels = { background: "backgroundColor", text: "textColor", accent: "accentColor" } as const;
@@ -154,7 +156,7 @@ function Content() {
     </div>
   </PanelSection>
   <PanelSection title={t("colorSettings")}>
-    <PanelSectionRow><ToggleField label={t("advancedColors")} checked={advanced} onChange={(value) => void setAdvancedColors(settings.style, value).then(apply).catch(console.error)} /></PanelSectionRow>
+    <PanelSectionRow><ToggleField label={t("advancedColors")} checked={advanced} onChange={(value) => void queueSettings(() => setAdvancedColors(settings.style, value), apply).catch(console.error)} /></PanelSectionRow>
     {advanced && colorRoles(settings.style).filter((role) => role !== "accent" || (settings.accent_installed_mode === "solid" || settings.accent_uninstalled_mode === "solid")).map((role) => <PanelSectionRow key={role}>
       <ColorButton onClick={(event, scope) => chooseColor(role, event, scope)}>
         <span style={{ display: "flex", width: "100%", textAlign: "left", alignItems: "center", justifyContent: "flex-start", gap: 8 }}>
@@ -176,7 +178,7 @@ function Content() {
       const color = diskColor(key, folders, settings.disk_colors);
       return <PanelSectionRow key={key}><ColorButton onClick={(event, scope) => chooseAccent("disk", key, label, color, event, scope)}><span style={{ display: "flex", width: "100%", textAlign: "left", alignItems: "center", justifyContent: "flex-start", gap: 8 }}><span style={{ width: 18, height: 18, flexShrink: 0, background: color, border: "1px solid #aaa", borderRadius: 3 }} />{label}</span></ColorButton></PanelSectionRow>;
     })}
-    <PanelSectionRow><ButtonItem layout="below" onClick={() => void resetStyleColors(settings.style).then(apply).catch(console.error)}>{t("resetStyle")}</ButtonItem></PanelSectionRow>
+    <PanelSectionRow><ButtonItem layout="below" onClick={() => void queueSettings(() => resetStyleColors(settings.style), apply).catch(console.error)}>{t("resetStyle")}</ButtonItem></PanelSectionRow>
   </PanelSection>
   </Navigation>;
 }
@@ -184,6 +186,6 @@ function Content() {
 export default definePlugin(() => {
   const stopLocale = startLocale();
   const stop = startOverlay(defaults);
-  void getSettings().then((value) => { panelSettings = value; updateSettings(value); }).catch(console.error);
+  void queueSettings(getSettings, (value) => { panelSettings = value; updateSettings(value); }).catch(console.error);
   return { name: "Size Viewer", titleView: <div className={staticClasses.Title}>Size Viewer</div>, content: <Content />, icon: <svg width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="1" fill="none" stroke="currentColor" strokeWidth="2" /><rect x="7" y="7" width="10" height="10" fill="currentColor" /></svg>, onDismount: () => { stop(); stopLocale(); } };
 });
