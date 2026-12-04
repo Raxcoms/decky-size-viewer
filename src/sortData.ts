@@ -2,7 +2,7 @@ import { LibrarySort, SortableGame, preferLive } from "./librarySort";
 import { getEstimate, getInstalledSize, getSizeCache, putSizeCache, CachedValue } from "./api";
 import { createCacheWriter } from "./cacheWriter";
 import { isInstalledLocally, SteamApp } from "./steam";
-import { overlayMeasurements, subscribeMeasurements } from "./overlay";
+import { applySortMeasurement, overlayMeasurements, subscribeMeasurements } from "./overlay";
 
 export interface LibraryApp extends SteamApp { display_name?: string }
 
@@ -52,7 +52,7 @@ export function createSortData(onChange: () => void) {
       cancelDetails = undefined;
       resolve(value);
     };
-    const timeout = setTimeout(() => finish(null), 10000);
+    const timeout = setTimeout(() => finish(null), 4000);
     cancelDetails = () => finish(null);
     const api = (window as any).SteamClient?.Apps;
     if (!api?.RegisterForAppDetails) return finish(null);
@@ -68,6 +68,12 @@ export function createSortData(onChange: () => void) {
     if (!mode || !active) { clear(); return () => {}; }
     const candidates = apps.filter((app) => mode === "disk" ? isInstalledLocally(app) : !isInstalledLocally(app) && app.appid < 0x80000000);
     const nextKey = `${mode}:${candidates.map((app) => app.appid).join(",")}`;
+    const known = (app: LibraryApp) => {
+      const live = overlayMeasurements(app);
+      const value = mode === "disk" ? live.installed : mode === "download" ? live.download : live.required;
+      return value != null || values.get(keyFor(app, mode)) != null;
+    };
+    candidates.sort((a, b) => Number(known(a)) - Number(known(b)));
     const currentOwner = ++owner;
     if (jobKey === nextKey) return () => { if (owner === currentOwner && jobKey === nextKey) clear(); };
     clear();
@@ -83,7 +89,10 @@ export function createSortData(onChange: () => void) {
           const value = mode === "disk" ? await getInstalledSize(app.appid)
             : mode === "download" ? await getEstimate(app.appid, app.has_native_linux_binaries ? "linux" : "windows")
               : await required(app);
-          if (active && token === generation && value !== null) record(keyFor(app, mode), value);
+          if (active && token === generation && value !== null) {
+            record(keyFor(app, mode), value);
+            applySortMeasurement(app, mode, value);
+          }
         } catch (error) { console.error("Size Viewer could not refresh sort data", error); }
         next();
       }, 500);

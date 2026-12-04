@@ -51,6 +51,23 @@ export function overlayMeasurements(app: SteamApp) {
 
 function measurementsChanged(): void { measurementListeners.forEach((listener) => listener()); }
 
+export function applySortMeasurement(app: SteamApp, mode: "disk" | "download" | "required", value: CachedValue): void {
+  if (!active || value === null) return;
+  let changed = false;
+  if (mode === "required" && typeof value === "number") {
+    changed = details.get(app.appid) !== value;
+    details.set(app.appid, value);
+  } else if (mode === "disk" && typeof value === "object" && "bytes" in value) {
+    changed = JSON.stringify(cache.get(app.appid)?.value) !== JSON.stringify(value);
+    cache.set(app.appid, { value, time: Date.now() });
+  } else if (mode === "download" && typeof value === "object" && "download" in value) {
+    const key = `${app.appid}:${app.has_native_linux_binaries ? "linux" : "windows"}`;
+    changed = JSON.stringify(estimates.get(key)?.value) !== JSON.stringify(value);
+    estimates.set(key, { value, time: Date.now() });
+  }
+  if (changed) { measurementsChanged(); schedule(); }
+}
+
 function formatSize(bytes: number): string { return formatBytes(bytes, getLocale()); }
 
 function queueCache(key: string, value: CachedValue): void {
