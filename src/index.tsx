@@ -94,6 +94,8 @@ function Content() {
       }
       return undefined;
     };
+    const restoringScrollPanel = target.closest('[role="tabpanel"]');
+    if (restoringScrollPanel) restoringScrollPanel.scrollTo({ top: pending.scroll, behavior: "instant" });
     target.ownerDocument.defaultView?.requestAnimationFrame(() => {
       if (pendingFocus !== pending || !target.isConnected || !tree?.IsActiveFocusNavTree?.()) return;
       restoringPanel = true;
