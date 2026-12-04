@@ -7,6 +7,14 @@ import { getLocale, startLocale, subscribeLocale, t } from "./i18n";
 import { ColorPicker } from "./ColorPicker";
 import { AccentMode, AccentStatus, accentDefaults, accentModes, ColorRole, colorParts, colorRoles, colorsFor, diskColor, disksFor, OverlayStyle, Placement, placementOptions, styleOptions } from "./styles";
 
+function ColorPickerModal({ render, restore, closeModal }: {
+  render: (close: () => void, restore: () => void) => React.ReactNode;
+  restore: () => void;
+  closeModal?: () => void;
+}) {
+  return <>{render(() => { closeModal?.(); restore(); }, restore)}</>;
+}
+
 function openColorPicker(picker: (close: () => void, restore: () => void) => React.ReactNode, event: MouseEvent) {
   const target = event.currentTarget as Element;
   const panel = target.closest('[role="tabpanel"]');
@@ -34,7 +42,7 @@ function openColorPicker(picker: (close: () => void, restore: () => void) => Rea
       if (panel && scrollTop !== undefined) panel.scrollTop = scrollTop;
     });
   };
-  const modal = showModal(picker(() => { modal.Close(); restoreFocus(); }, restoreFocus));
+  const modal = showModal(<ColorPickerModal render={picker} restore={restoreFocus} />);
   void modal.ClosedPromise.then(restoreFocus);
 }
 
