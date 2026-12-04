@@ -7,7 +7,7 @@ import { getLocale, startLocale, subscribeLocale, t } from "./i18n";
 import { ColorPicker } from "./ColorPicker";
 import { AccentMode, AccentStatus, accentDefaults, accentModes, ColorRole, colorParts, colorRoles, colorsFor, diskColor, disksFor, OverlayStyle, Placement, placementOptions, styleOptions } from "./styles";
 
-function openColorPicker(picker: (close: () => void) => React.ReactNode, event: MouseEvent) {
+function openColorPicker(picker: (close: () => void, restore: () => void) => React.ReactNode, event: MouseEvent) {
   const target = event.currentTarget as Element;
   const panel = target.closest('[role="tabpanel"]');
   const scrollTop = panel?.scrollTop;
@@ -24,7 +24,10 @@ function openColorPicker(picker: (close: () => void) => React.ReactNode, event: 
     }
     return undefined;
   };
+  let restoring = false;
   const restoreFocus = () => {
+    if (restoring) return;
+    restoring = true;
     let attempts = 0;
     const restore = () => {
       if (!target.isConnected || attempts++ >= 15) return;
@@ -37,7 +40,8 @@ function openColorPicker(picker: (close: () => void) => React.ReactNode, event: 
     };
     window.setTimeout(restore, 100);
   };
-  const modal = showModal(picker(() => { modal.Close(); restoreFocus(); }));
+  const modal = showModal(picker(() => { modal.Close(); restoreFocus(); }, restoreFocus));
+  void modal.ClosedPromise.then(restoreFocus);
 }
 
 function Content() {
@@ -53,14 +57,14 @@ function Content() {
     const style = settings.style;
     const [h, saturation, lightness, alpha] = colorParts(colorsFor(style, settings.style_colors)[role]);
     const labels = { background: "backgroundColor", text: "textColor", accent: "accentColor" } as const;
-    openColorPicker((close) => <ColorPicker closeModal={close} title={t(labels[role])}
+    openColorPicker((close, restore) => <ColorPicker onDismiss={restore} closeModal={close} title={t(labels[role])}
       initial={[h, saturation, lightness, alpha]}
       onConfirm={(color) => void setStyleColor(style, role, color).then(apply).catch(console.error)} />, event);
   };
   const folders = (window as any).installFolderStore?.AllInstallFolders || [];
   const disks = disksFor(folders);
   const chooseAccent = (status: AccentStatus | "disk", key: string, label: string, color: string, event: MouseEvent) => {
-    openColorPicker((close) => <ColorPicker closeModal={close} title={label}
+    openColorPicker((close, restore) => <ColorPicker onDismiss={restore} closeModal={close} title={label}
       initial={colorParts(color)} onConfirm={(value) => void setAccentColor(status, key, value).then(apply).catch(console.error)} />, event);
   };
   const colors = colorsFor(settings.style, settings.style_colors);

@@ -1,5 +1,5 @@
 import { ConfirmModal, SliderField, gamepadSliderClasses } from "@decky/ui";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { checkerboard, colorTracks } from "./colorTracks";
 import { t } from "./i18n";
 
@@ -8,9 +8,11 @@ interface Props {
   initial: [number, number, number, number];
   onConfirm: (color: string) => void;
   closeModal: () => void;
+  onDismiss: () => void;
 }
 
-export function ColorPicker({ title, initial, onConfirm, closeModal }: Props) {
+export function ColorPicker({ title, initial, onConfirm, closeModal, onDismiss }: Props) {
+  useEffect(() => () => onDismiss(), []);
   const [hue, setHue] = useState(initial[0]);
   const [saturation, setSaturation] = useState(initial[1]);
   const [lightness, setLightness] = useState(initial[2]);
