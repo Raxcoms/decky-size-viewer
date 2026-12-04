@@ -253,7 +253,7 @@ function scan(): void {
       Object.assign(badge.style, {
         top: position === "bottom" ? "auto" : "0", bottom: position === "bottom" ? "0" : "auto",
         left: position === "right" ? "auto" : "0", right: position === "right" ? "0" : "auto",
-        width: side ? `calc(12ch + ${12 * scale + (accentMode === "hidden" ? 0 : settings.accent_thickness)}px)` : "100%", maxWidth: side ? "60%" : "100%", height: side ? "100%" : "auto",
+        width: side ? `calc(10ch + ${12 * scale + (accentMode === "hidden" ? 0 : settings.accent_thickness)}px)` : "100%", maxWidth: side ? "60%" : "100%", height: side ? "100%" : "auto",
         fontSize: `${11 * scale}px`, fontWeight: "700",
         padding: side ? `${3 * scale}px ${6 * scale}px` : `${5 * scale}px ${6 * scale}px ${6 * scale}px`,
         borderTop: position === "top" ? accent : "0", borderBottom: position === "bottom" ? accent : "0",
