@@ -25,6 +25,8 @@ let poll: number | undefined;
 let burst: number | undefined;
 let lastPath = "";
 let observer: MutationObserver | undefined;
+let resizeObserver: ResizeObserver | undefined;
+const observedCovers = new Set<Element>();
 let documentSeen: Document | undefined;
 let active = false;
 let generation = 0;
@@ -155,6 +157,9 @@ function scan(): void {
   if (!doc) return;
   if (doc !== documentSeen) {
     observer?.disconnect();
+    resizeObserver?.disconnect();
+    observedCovers.clear();
+    resizeObserver = new ResizeObserver(() => schedule());
     documentSeen = doc;
     observer = new MutationObserver(() => schedule());
     observer.observe(doc.body || doc.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
@@ -164,6 +169,7 @@ function scan(): void {
   for (const badge of Array.from(doc.querySelectorAll(`[${attribute}]`))) {
     if ((!inLibrary && !inSearch) || !badge.closest("._TabContentsScroll") || (inSearch && !badge.closest("[role=gridcell]"))) badge.remove();
   }
+  for (const cover of observedCovers) { if (!cover.isConnected) { resizeObserver?.unobserve(cover); observedCovers.delete(cover); } }
   if (!inLibrary && !inSearch) return;
   const libraryApps = inSearch ? (window as any).collectionStore?.GetCollection?.("type-games")?.allApps : undefined;
   const libraryIds = Array.isArray(libraryApps) ? new Set(libraryApps.map((app: SteamApp) => app.appid)) : new Set<number>();
@@ -171,6 +177,7 @@ function scan(): void {
   for (const image of Array.from(doc.querySelectorAll("._TabContentsScroll img"))) {
     const root = image.parentElement;
     if (!root || !isLibraryArtwork(image, assetClasses?.Container)) continue;
+    if (!observedCovers.has(root)) { resizeObserver?.observe(root); observedCovers.add(root); }
     const app = appForImage(image);
     let badge = root.querySelector<HTMLElement>(`[${attribute}]`);
     if (!app || (inSearch && (!image.closest("[role=gridcell]") || !libraryIds.has(app.appid)))) { badge?.remove(); continue; }
@@ -221,9 +228,10 @@ function scan(): void {
     }
     const position = inSearch ? settings.landscape_position : settings.portrait_position;
     const side = isSidePlacement(position);
+    const scale = Math.max(0.3, root.clientWidth / (inSearch ? 300 : 160));
     const colors = colorsFor(settings.style, settings.style_colors);
     const selectedAccent = accentMode === "hidden" ? "0" : `${settings.accent_thickness}px solid ${accentMode === "solid" ? colors.accent : accentColor}`;
-    const appearance = JSON.stringify([inSearch, position, settings.style, colors, selectedAccent]);
+    const appearance = JSON.stringify([inSearch, position, settings.style, colors, selectedAccent, scale]);
     if (badge.dataset.layout !== appearance) {
       badge.dataset.layout = appearance;
       const accent = selectedAccent;
@@ -231,11 +239,11 @@ function scan(): void {
         top: position === "bottom" ? "auto" : "0", bottom: position === "bottom" ? "0" : "auto",
         left: position === "right" ? "auto" : "0", right: position === "right" ? "0" : "auto",
         width: side ? (inSearch ? "38%" : "46%") : "100%", height: side ? "100%" : "auto",
-        padding: side ? "3px 6px" : "5px 6px 6px",
+        padding: side ? `${3 * scale}px ${6 * scale}px` : `${5 * scale}px ${6 * scale}px ${6 * scale}px`,
         borderTop: position === "top" ? accent : "0", borderBottom: position === "bottom" ? accent : "0",
         borderLeft: position === "left" ? accent : "0", borderRight: position === "right" ? accent : "0",
         flexDirection: side ? "column" : "row", flexWrap: side ? "nowrap" : "wrap",
-        justifyContent: side ? "center" : "normal", gap: side ? "10px" : "4px 5px",
+        justifyContent: side ? "center" : "normal", gap: side ? `${10 * scale}px` : `${4 * scale}px ${5 * scale}px`,
         textAlign: position === "right" ? "right" : "left",
         background: settings.style === "text" ? "transparent" : colors.background,
         color: colors.text,
@@ -244,7 +252,7 @@ function scan(): void {
         boxShadow: settings.style === "text" ? "none" : settings.style === "glass" ? "0 2px 8px rgba(0,0,0,.25)" : "0 2px 6px rgba(0,0,0,.35)",
       });
     }
-    const content = JSON.stringify([position, colors.text, lines]);
+    const content = JSON.stringify([position, colors.text, lines, scale]);
     if (badge.dataset.content !== content) {
       badge.dataset.content = content;
       badge.replaceChildren(...lines.map(({ label, value }) => {
@@ -252,8 +260,8 @@ function scan(): void {
         Object.assign(item.style, { flex: side ? "0 1 auto" : "1 1 max-content", minWidth: "0", maxWidth: "100%" });
         const caption = doc.createElement("div");
         const amount = doc.createElement("div");
-        Object.assign(caption.style, { fontSize: "9px", fontWeight: "500", lineHeight: "1.2", color: colors.text, opacity: "0.75" });
-        Object.assign(amount.style, { fontSize: "11px", fontWeight: "700", lineHeight: "1.25", color: colors.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" });
+        Object.assign(caption.style, { fontSize: `${9 * scale}px`, fontWeight: "500", lineHeight: "1.2", color: colors.text, opacity: "0.75" });
+        Object.assign(amount.style, { fontSize: `${11 * scale}px`, fontWeight: "700", lineHeight: "1.25", color: colors.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" });
         caption.textContent = label;
         amount.textContent = value;
         amount.title = value;
@@ -327,6 +335,9 @@ export function startOverlay(initial: Settings): () => void {
     writeTimer = undefined;
     flushCache();
     observer?.disconnect();
+    resizeObserver?.disconnect();
+    resizeObserver = undefined;
+    observedCovers.clear();
     documentSeen?.querySelectorAll(`[${attribute}]`).forEach((badge) => badge.remove());
     subscriptions.forEach((subscription) => { window.clearTimeout(subscription.timer); subscription.unregister(); });
     subscriptions.clear();

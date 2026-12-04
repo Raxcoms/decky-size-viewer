@@ -37,7 +37,6 @@ export const accentModes: AccentMode[] = ["dynamic", "solid", "hidden"];
 export const accentDefaults: Record<AccentStatus, string> = {
   installable: "hsla(145, 65%, 55%, 1)", unavailable: "hsla(0, 75%, 62%, 1)", unknown: "hsla(0, 0%, 70%, 1)",
 };
-const diskPalette = ["hsla(201, 87%, 68%, 1)", "hsla(42, 95%, 58%, 1)", "hsla(275, 75%, 72%, 1)", "hsla(170, 65%, 55%, 1)", "hsla(325, 80%, 70%, 1)"];
 const normalizePath = (path: string) => path.replace(/^\/var\/home(?=\/|$)/, "/home").replace(/\/$/, "");
 export function diskKey(folder: SteamFolder): string { return folder.strDriveName || folder.strFolderPath || ""; }
 export function disksFor(folders: SteamFolder[]): { key: string; label: string }[] {
@@ -53,5 +52,6 @@ export function folderForLibrary(folders: SteamFolder[], library: string | null 
 }
 export function diskColor(key: string, folders: SteamFolder[], saved: Record<string, string>): string {
   const index = disksFor(folders).findIndex((disk) => disk.key === key);
-  return saved[key] || (index < diskPalette.length ? diskPalette[Math.max(index, 0)] : `hsla(${(index * 137 + 201) % 360}, 75%, 65%, 1)`);
+  const hue = (201 + Math.max(index, 0) * 137.508) % 360;
+  return saved[key] || `hsla(${hue.toFixed(2)}, 85%, 65%, 1)`;
 }

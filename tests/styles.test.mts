@@ -28,3 +28,9 @@ test("dynamic disk colors distinguish disks and match Steam library aliases", ()
   assert.notEqual(accentDefaults.unknown, accentDefaults.unavailable);
   assert.equal(diskColor("/var/home", folders, { "/var/home": "custom" }), "custom");
 });
+
+test("disk colors are distinct for large library lists", () => {
+  const folders = Array.from({ length: 20 }, (_, index) => ({ strDriveName: `/disk/${String(index).padStart(2, "0")}` }));
+  const colors = folders.map((folder) => diskColor(folder.strDriveName, folders, {}));
+  assert.equal(new Set(colors).size, folders.length);
+});
