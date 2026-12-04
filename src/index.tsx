@@ -33,18 +33,24 @@ function Content() {
     <PanelSectionRow><ToggleField label={t("downloadEstimate")} description={t("depotDescription")} checked={settings.download} onChange={(value) => change("download", value)} /></PanelSectionRow>
   </PanelSection>
   <PanelSection title={t("styling")}>
-    <PanelSectionRow><DropdownItem label={t("overlayStyle")} menuLabel={t("overlayStyle")}
+    <style>{`.size-viewer-selectors button[role="combobox"] { width: 100%; min-width: 0; box-sizing: border-box; }`}</style>
+    <div className="size-viewer-selectors">
+    <PanelSectionRow><DropdownItem layout="below" label={t("overlayStyle")} menuLabel={t("overlayStyle")}
       selectedOption={settings.style} rgOptions={styleOptions.map((style) => ({ label: t(style), data: style }))}
       onChange={(option) => change("style", option.data as OverlayStyle)} /></PanelSectionRow>
     {(["portrait_position", "landscape_position"] as const).map((key) => <PanelSectionRow key={key}>
-      <DropdownItem label={t(key === "portrait_position" ? "portraitPosition" : "landscapePosition")}
+      <DropdownItem layout="below" label={t(key === "portrait_position" ? "portraitPosition" : "landscapePosition")}
         selectedOption={settings[key]} rgOptions={placementOptions.map((position) => ({ label: t(position), data: position }))}
         onChange={(option) => change(key, option.data as Placement)} />
     </PanelSectionRow>)}
+    </div>
     <PanelSectionRow><ToggleField label={t("advancedColors")} checked={advanced} onChange={setAdvanced} /></PanelSectionRow>
     {advanced && colorRoles(settings.style).map((role) => <PanelSectionRow key={role}>
-      <ButtonItem layout="inline" onClick={() => chooseColor(role)} icon={<span style={{ display: "inline-block", width: 18, height: 18, background: colors[role], border: "1px solid #aaa", borderRadius: 3 }} />}>
-        {t(labels[role])}
+      <ButtonItem layout="below" onClick={() => chooseColor(role)}>
+        <span style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
+          <span style={{ display: "inline-block", width: 18, height: 18, flexShrink: 0, background: colors[role], border: "1px solid #aaa", borderRadius: 3 }} />
+          {t(labels[role])}
+        </span>
       </ButtonItem>
     </PanelSectionRow>)}
     <PanelSectionRow><ButtonItem layout="below" onClick={() => void resetStyleColors(settings.style).then(apply).catch(console.error)}>{t("resetStyle")}</ButtonItem></PanelSectionRow>
