@@ -1,3 +1,4 @@
+import { createCacheWriter } from "./cacheWriter";
 import { appForImage, isLibraryArtwork } from "./steamArtwork";
 import { findClassModule, findSP } from "@decky/ui";
 import { routerHook } from "@decky/api";
@@ -15,9 +16,7 @@ const estimates = new Map<string, { value: { download: number } | null; time: nu
 const estimatesPending = new Set<string>();
 const details = new Map<number, number>();
 const detailChecks = new Map<number, number>();
-let writes: Record<string, CachedValue> = {};
-let writeTimer: number | undefined;
-let writing = false;
+const cacheWriter = createCacheWriter<CachedValue>(putSizeCache, (error) => console.error("Size Viewer could not save cached sizes", error));
 const subscriptions = new Map<number, { unregister: () => void; timer: number }>();
 let settings: Settings;
 let timer: number | undefined;
@@ -37,25 +36,7 @@ let assetClasses: Record<string, string> | undefined;
 function formatSize(bytes: number): string { return formatBytes(bytes, getLocale()); }
 
 function queueCache(key: string, value: CachedValue): void {
-  writes[key] = value;
-  if (writeTimer === undefined && !writing) writeTimer = window.setTimeout(flushCache, 500);
-}
-
-function flushCache(): void {
-  const current = generation;
-  writeTimer = undefined;
-  if (writing || !Object.keys(writes).length) return;
-  const batch = writes;
-  writes = {};
-  writing = true;
-  void putSizeCache(batch).catch((error) => {
-    console.error("Size Viewer could not save cached sizes", error);
-    if (current === generation) writes = { ...batch, ...writes };
-  }).finally(() => {
-    if (current !== generation) return;
-    writing = false;
-    if (active && Object.keys(writes).length) writeTimer = window.setTimeout(flushCache, 5000);
-  });
+  cacheWriter.put(key, value);
 }
 
 function loadCachedSizes(): void {
@@ -296,6 +277,7 @@ export function startOverlay(initial: Settings): () => void {
   settings = initial;
   generation++;
   active = true;
+  cacheWriter.start();
   const unsubscribeLocale = subscribeLocale(schedule);
   const libraryPatch = routerHook.addPatch("/library", (props) => {
     schedule();
@@ -326,7 +308,6 @@ export function startOverlay(initial: Settings): () => void {
   return () => {
     active = false;
     generation++;
-    writing = false;
     pending.clear();
     estimatesPending.clear();
     refreshingSpace = false;
@@ -334,9 +315,7 @@ export function startOverlay(initial: Settings): () => void {
     unsubscribeLocale();
     routerHook.removePatch("/library", libraryPatch);
     routerHook.removePatch("/search", searchPatch);
-    if (writeTimer !== undefined) window.clearTimeout(writeTimer);
-    writeTimer = undefined;
-    flushCache();
+    cacheWriter.stop();
     observer?.disconnect();
     resizeObserver?.disconnect();
     resizeObserver = undefined;
