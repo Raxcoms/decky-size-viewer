@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { customSectionProps, groupGames, preferLive, type SortableGame } from "../src/librarySort.ts";
+import { customSectionProps, groupGames, preferLive, uniqueSectionLabels, type SortableGame } from "../src/librarySort.ts";
 
 const gib = 1024 ** 3;
 const games: SortableGame[] = [
@@ -26,6 +26,17 @@ test("groups installed titles by library and sorts each by measured size", () =>
   assert.deepEqual(groupGames(games, "disk").map((s) => [s.key, s.games.map((g) => g.appid)]), [
     ["disk:/disk/a", [4]], ["disk:/disk/b", [5, 3]], ["unknown", [6]], ["uninstalled", [1, 2, 7]],
   ]);
+});
+
+test("distinguishes libraries with the same display name", () => {
+  const labels = uniqueSectionLabels([
+    { key: "disk:/a", label: "Games" },
+    { key: "disk:/b", label: "Games" },
+    { key: "disk:/c", label: "Games (/a)" },
+  ]);
+  assert.equal(new Set(labels).size, 3);
+  assert.match(labels[0], /\/a/);
+  assert.match(labels[1], /\/b/);
 });
 
 test("live overlay measurements take precedence over the cached sort snapshot", () => {

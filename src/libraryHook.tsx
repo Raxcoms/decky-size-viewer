@@ -1,7 +1,7 @@
 import { afterPatch, type Patch } from "@decky/ui";
 import { routerHook } from "@decky/api";
 import * as React from "react";
-import { customSectionProps, groupGames, LibrarySort } from "./librarySort";
+import { customSectionProps, groupGames, LibrarySort, uniqueSectionLabels } from "./librarySort";
 import { createSortData, LibraryApp } from "./sortData";
 import { diskKey, folderForLibrary } from "./styles";
 import { getLocale, t } from "./i18n";
@@ -151,10 +151,11 @@ export function startLibrarySorting(onFailure: (error: unknown) => void): () => 
             return folder ? { ...game, library: diskKey(folder) || game.library } : game;
           }), current);
           const template = sections[0];
+          const labels = uniqueSectionLabels(groups.map((group) => ({ key: group.key, label: sectionLabel(group.key, current) })));
           const childSections = groups.map((group, index) => {
             let ref = refs.current.get(group.key);
             if (!ref) { ref = { section: React.createRef(), items: React.createRef() }; refs.current.set(group.key, ref); }
-            return { ...template, subSectionName: sectionLabel(group.key, current), sectionIndex: index,
+            return { ...template, subSectionName: labels[index], sectionIndex: index,
               hideHeaderIfEmpty: false, children: group.games.map((game) => byId.get(game.appid)).filter(Boolean),
               refSection: ref.section, refItemsPerRow: ref.items };
           });

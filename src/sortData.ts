@@ -125,7 +125,7 @@ export function createSortData(onChange: () => void, onFailure: (error: unknown)
               : await required(app);
           if (active && token === generation) {
             freshness.mark(key, Date.now());
-            if (value !== undefined && (value !== null || mode === "required")) {
+            if (value !== undefined && (value !== null || mode !== "disk")) {
               const invalidate = mode === "required" && value === null;
               if (mode === "required" && !invalidate) {
                 unavailableRequired.delete(app.appid);

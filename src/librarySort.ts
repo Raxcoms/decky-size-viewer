@@ -25,6 +25,20 @@ export interface GameSection {
   games: SortableGame[];
 }
 
+export function uniqueSectionLabels(sections: readonly { key: string; label: string }[]): string[] {
+  const counts = new Map<string, number>();
+  for (const section of sections) counts.set(section.label, (counts.get(section.label) || 0) + 1);
+  const used = new Set<string>();
+  return sections.map(({ key, label }) => {
+    const base = counts.get(label)! > 1 ? `${label} (${key.replace(/^disk:/, "")})` : label;
+    let unique = base;
+    let suffix = 2;
+    while (used.has(unique)) unique = `${base} (${suffix++})`;
+    used.add(unique);
+    return unique;
+  });
+}
+
 function compareName(a: SortableGame, b: SortableGame): number {
   return a.name.localeCompare(b.name) || a.appid - b.appid;
 }

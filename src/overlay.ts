@@ -3,7 +3,7 @@ import { createWorkQueue } from "./workQueue";
 import { requiredSpaceUpdate } from "./requiredSpace";
 import { createCacheWriter } from "./cacheWriter";
 import { appForImage, isLibraryArtwork } from "./steamArtwork";
-import { createArtworkCompatibilityCheck } from "./artworkCompatibility";
+import { createArtworkCompatibilityCheck, isVisibleArtworkCandidate } from "./artworkCompatibility";
 import { shouldProbeLibraryArtwork } from "./artworkRoute";
 import { findClassModule, findSP } from "@decky/ui";
 import { routerHook } from "@decky/api";
@@ -67,7 +67,7 @@ export function applySortMeasurement(app: SteamApp, mode: "disk" | "download" | 
   } else if (mode === "disk" && value !== null && typeof value === "object" && "bytes" in value) {
     changed = JSON.stringify(cache.get(app.appid)?.value) !== JSON.stringify(value);
     cache.set(app.appid, { value, time: Date.now() });
-  } else if (mode === "download" && value !== null && typeof value === "object" && "download" in value) {
+  } else if (mode === "download" && (value === null || typeof value === "object" && "download" in value)) {
     const key = `${app.appid}:${app.has_native_linux_binaries ? "linux" : "windows"}`;
     changed = JSON.stringify(estimates.get(key)?.value) !== JSON.stringify(value);
     estimates.set(key, { value, time: Date.now() });
@@ -234,10 +234,7 @@ function scan(): void {
   const covers: { root: HTMLElement; app: SteamApp | undefined; visible: boolean; width: number; eligible: boolean }[] = [];
   // Read cover geometry before changing any badges to avoid repeated layout work.
   const probeArtwork = shouldProbeLibraryArtwork(window.location.pathname, inLibrary);
-  const artworkCandidates = probeArtwork ? Array.from(doc.querySelectorAll("._TabContentsScroll img, [role=grid] img")).filter((image) => {
-    const bounds = image.getBoundingClientRect();
-    return bounds.width >= 60 && bounds.height >= 60 && bounds.width / bounds.height >= 0.4 && bounds.width / bounds.height <= 2.5;
-  }) : [];
+  const artworkCandidates = probeArtwork ? Array.from(doc.querySelectorAll("._TabContentsScroll img, [role=grid] img")).filter(isVisibleArtworkCandidate) : [];
   for (const image of Array.from(doc.querySelectorAll("._TabContentsScroll img"))) {
     const root = image.parentElement;
     if (!root || !isLibraryArtwork(image, assetClasses?.Container)) continue;
