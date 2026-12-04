@@ -3,6 +3,7 @@
 import re
 
 STYLES = {"classic", "material", "glass", "text", "solid"}
+PLACEMENTS = {"top", "bottom", "left", "right"}
 ROLES = {"background", "text", "accent"}
 COLOR = re.compile(r"^hsla\((\d+(?:\.\d+)?), (\d+(?:\.\d+)?)%, (\d+(?:\.\d+)?)%, (\d+(?:\.\d+)?)\)$")
 

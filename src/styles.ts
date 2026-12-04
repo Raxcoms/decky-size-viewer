@@ -1,4 +1,7 @@
 export type OverlayStyle = "classic" | "material" | "glass" | "text" | "solid";
+export type Placement = "top" | "bottom" | "left" | "right";
+export const placementOptions: Placement[] = ["top", "bottom", "left", "right"];
+
 export type ColorRole = "background" | "text" | "accent";
 export type StyleColors = Partial<Record<OverlayStyle, Partial<Record<ColorRole, string>>>>;
 
@@ -22,4 +25,8 @@ export function colorRoles(style: OverlayStyle): ColorRole[] {
 export function colorParts(color: string): [number, number, number, number] {
   const match = /^hsla\(([\d.]+), ([\d.]+)%, ([\d.]+)%, ([\d.]+)\)$/.exec(color);
   return match ? [Number(match[1]), Number(match[2]), Number(match[3]), Number(match[4])] : [0, 0, 100, 1];
+}
+
+export function isSidePlacement(position: Placement): boolean {
+  return position === "left" || position === "right";
 }

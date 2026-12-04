@@ -4,14 +4,14 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { defaults, getSettings, resetStyleColors, Settings, setSetting, setStyleColor } from "./api";
 import { startOverlay, updateSettings } from "./overlay";
 import { getLocale, startLocale, subscribeLocale, t } from "./i18n";
-import { ColorRole, colorParts, colorRoles, colorsFor, OverlayStyle, styleOptions } from "./styles";
+import { ColorRole, colorParts, colorRoles, colorsFor, OverlayStyle, Placement, placementOptions, styleOptions } from "./styles";
 
 function Content() {
   useSyncExternalStore(subscribeLocale, getLocale);
   const [settings, setSettings] = useState<Settings>(defaults);
   const [advanced, setAdvanced] = useState(false);
   useEffect(() => { void getSettings().then(setSettings).catch(console.error); }, []);
-  const change = (key: "installed" | "disk" | "required" | "download" | "style", value: boolean | OverlayStyle) => {
+  const change = (key: "installed" | "disk" | "required" | "download" | "style" | "portrait_position" | "landscape_position", value: boolean | OverlayStyle | Placement) => {
     void setSetting(key, value).then((next) => { setSettings(next); updateSettings(next); }).catch(console.error);
   };
   const apply = (next: Settings) => { setSettings(next); updateSettings(next); };
@@ -36,6 +36,11 @@ function Content() {
     <PanelSectionRow><DropdownItem label={t("overlayStyle")} menuLabel={t("overlayStyle")}
       selectedOption={settings.style} rgOptions={styleOptions.map((style) => ({ label: t(style), data: style }))}
       onChange={(option) => change("style", option.data as OverlayStyle)} /></PanelSectionRow>
+    {(["portrait_position", "landscape_position"] as const).map((key) => <PanelSectionRow key={key}>
+      <DropdownItem label={t(key === "portrait_position" ? "portraitPosition" : "landscapePosition")}
+        selectedOption={settings[key]} rgOptions={placementOptions.map((position) => ({ label: t(position), data: position }))}
+        onChange={(option) => change(key, option.data as Placement)} />
+    </PanelSectionRow>)}
     <PanelSectionRow><ToggleField label={t("advancedColors")} checked={advanced} onChange={setAdvanced} /></PanelSectionRow>
     {advanced && colorRoles(settings.style).map((role) => <PanelSectionRow key={role}>
       <ButtonItem layout="inline" onClick={() => chooseColor(role)} icon={<span style={{ display: "inline-block", width: 18, height: 18, background: colors[role], border: "1px solid #aaa", borderRadius: 3 }} />}>

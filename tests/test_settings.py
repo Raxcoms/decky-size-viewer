@@ -1,0 +1,38 @@
+import importlib
+import json
+import sys
+import tempfile
+import types
+import unittest
+from pathlib import Path
+
+
+class SettingsTests(unittest.IsolatedAsyncioTestCase):
+    async def test_existing_settings_migrate_and_style_colors_reset_independently(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            sys.modules["decky"] = types.SimpleNamespace(DECKY_PLUGIN_SETTINGS_DIR=str(root), DECKY_PLUGIN_RUNTIME_DIR=str(root))
+            module = importlib.import_module("main")
+            (root / "settings.json").write_text(json.dumps({"installed": False, "download": True}))
+            plugin = module.Plugin()
+            await plugin._main()
+            self.assertFalse(plugin.settings["installed"])
+            self.assertEqual(plugin.settings["portrait_position"], "top")
+            self.assertEqual(plugin.settings["landscape_position"], "right")
+            await plugin.set_setting("portrait_position", "bottom")
+            await plugin.set_style_color("glass", "text", "hsla(1, 2%, 3%, 1)")
+            await plugin.set_style_color("material", "text", "hsla(4, 5%, 6%, 1)")
+            await plugin.reset_style_colors("glass")
+            restored = module.Plugin()
+            await restored._main()
+            self.assertEqual(restored.settings["portrait_position"], "bottom")
+            self.assertNotIn("glass", restored.settings["style_colors"])
+            self.assertEqual(restored.settings["style_colors"]["material"]["text"], "hsla(4, 5%, 6%, 1)")
+            with self.assertRaises(ValueError):
+                await plugin.set_setting("portrait_position", "center")
+            sys.modules.pop("main", None)
+            sys.modules.pop("decky", None)
+
+
+if __name__ == "__main__":
+    unittest.main()

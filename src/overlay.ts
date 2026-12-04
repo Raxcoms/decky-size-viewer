@@ -5,7 +5,7 @@ import { getLocale, subscribeLocale, t } from "./i18n";
 import { isLibraryGridRoute, isLibrarySearchRoute } from "./library";
 import { formatSize as formatBytes } from "./size";
 import { isInstalledLocally, SteamApp } from "./steam";
-import { colorsFor } from "./styles";
+import { colorsFor, isSidePlacement } from "./styles";
 
 const attribute = "data-size-viewer";
 const cache = new Map<number, { value: InstalledSize | null; time: number }>();
@@ -212,21 +212,22 @@ function scan(): void {
       });
       root.appendChild(badge);
     }
-    const layout = inSearch ? "search" : "library";
+    const position = inSearch ? settings.landscape_position : settings.portrait_position;
+    const side = isSidePlacement(position);
     const colors = colorsFor(settings.style, settings.style_colors);
-    const appearance = JSON.stringify([layout, settings.style, colors]);
+    const appearance = JSON.stringify([inSearch, position, settings.style, colors]);
     if (badge.dataset.layout !== appearance) {
       badge.dataset.layout = appearance;
-      Object.assign(badge.style, inSearch ? {
-        left: "auto", right: "0", width: "42%", height: "100%", padding: "3px 5px",
-        borderTop: "0", borderRight: settings.style === "text" ? "0" : `2px solid ${colors.accent}`, flexDirection: "column",
-        flexWrap: "nowrap", justifyContent: "center", gap: "2px",
-      } : {
-        left: "0", right: "auto", width: "100%", height: "auto", padding: "5px 6px 6px",
-        borderTop: settings.style === "text" ? "0" : `2px solid ${colors.accent}`, borderRight: "0", flexDirection: "row",
-        flexWrap: "wrap", justifyContent: "normal", gap: "4px 5px",
-      });
+      const accent = settings.style === "text" ? "0" : `2px solid ${colors.accent}`;
       Object.assign(badge.style, {
+        top: position === "bottom" ? "auto" : "0", bottom: position === "bottom" ? "0" : "auto",
+        left: position === "right" ? "auto" : "0", right: position === "right" ? "0" : "auto",
+        width: side ? (inSearch ? "42%" : "52%") : "100%", height: side ? "100%" : "auto",
+        padding: side ? "3px 5px" : "5px 6px 6px",
+        borderTop: position === "top" ? accent : "0", borderBottom: position === "bottom" ? accent : "0",
+        borderLeft: position === "left" ? accent : "0", borderRight: position === "right" ? accent : "0",
+        flexDirection: side ? "column" : "row", flexWrap: side ? "nowrap" : "wrap",
+        justifyContent: side ? "center" : "normal", gap: side ? "2px" : "4px 5px",
         background: settings.style === "text" ? "transparent" : colors.background,
         color: colors.text,
         backdropFilter: settings.style === "glass" ? "blur(6px)" : "none",
@@ -234,12 +235,12 @@ function scan(): void {
         boxShadow: settings.style === "text" ? "none" : settings.style === "glass" ? "0 2px 8px rgba(0,0,0,.25)" : "0 2px 6px rgba(0,0,0,.35)",
       });
     }
-    const content = JSON.stringify([layout, colors.text, lines]);
+    const content = JSON.stringify([position, colors.text, lines]);
     if (badge.dataset.content !== content) {
       badge.dataset.content = content;
       badge.replaceChildren(...lines.map(({ label, value }) => {
         const item = doc.createElement("div");
-        Object.assign(item.style, { flex: inSearch ? "0 1 auto" : "1 1 max-content", minWidth: "0", maxWidth: "100%" });
+        Object.assign(item.style, { flex: side ? "0 1 auto" : "1 1 max-content", minWidth: "0", maxWidth: "100%" });
         const caption = doc.createElement("div");
         const amount = doc.createElement("div");
         Object.assign(caption.style, { fontSize: "9px", fontWeight: "500", lineHeight: "1.2", color: colors.text, opacity: "0.75" });

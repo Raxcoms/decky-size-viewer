@@ -14,10 +14,10 @@ if plugin_dir not in sys.path:
 from size_viewer.storage import installed_size
 from size_viewer.appinfo import AppInfo
 from size_viewer.cache import SizeCache
-from size_viewer.appearance import STYLES, ROLES, valid_color, valid_style_colors
+from size_viewer.appearance import STYLES, PLACEMENTS, ROLES, valid_color, valid_style_colors
 
 
-DEFAULTS = {"installed": True, "disk": True, "required": True, "download": True, "style": "classic", "style_colors": {}}
+DEFAULTS = {"installed": True, "disk": True, "required": True, "download": True, "style": "classic", "portrait_position": "top", "landscape_position": "right", "style_colors": {}}
 
 
 class Plugin:
@@ -38,6 +38,9 @@ class Plugin:
             self.settings.update({key: saved[key] for key in ("installed", "disk", "required", "download") if isinstance(saved.get(key), bool)})
             if isinstance(saved.get("style"), str) and saved["style"] in STYLES:
                 self.settings["style"] = saved["style"]
+            for key in ("portrait_position", "landscape_position"):
+                if isinstance(saved.get(key), str) and saved[key] in PLACEMENTS:
+                    self.settings[key] = saved[key]
             self.settings["style_colors"] = valid_style_colors(saved.get("style_colors"))
         except (OSError, ValueError, AttributeError):
             pass
@@ -46,7 +49,7 @@ class Plugin:
         return self.settings.copy()
 
     async def set_setting(self, key: str, value):
-        if not ((key in ("installed", "disk", "required", "download") and type(value) is bool) or (key == "style" and isinstance(value, str) and value in STYLES)):
+        if not ((key in ("installed", "disk", "required", "download") and type(value) is bool) or (key == "style" and isinstance(value, str) and value in STYLES) or (key in ("portrait_position", "landscape_position") and isinstance(value, str) and value in PLACEMENTS)):
             raise ValueError("Invalid setting")
         async with self.lock:
             return self._save_settings({**self.settings, key: value})

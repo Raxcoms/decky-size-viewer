@@ -1,5 +1,5 @@
 import { callable } from "@decky/api";
-import { ColorRole, OverlayStyle, StyleColors } from "./styles";
+import { ColorRole, OverlayStyle, Placement, StyleColors } from "./styles";
 
 export interface Settings {
   installed: boolean;
@@ -7,6 +7,8 @@ export interface Settings {
   required: boolean;
   download: boolean;
   style: OverlayStyle;
+  portrait_position: Placement;
+  landscape_position: Placement;
   style_colors: StyleColors;
 }
 export interface InstalledSize {
@@ -14,9 +16,9 @@ export interface InstalledSize {
   library: string | null;
   incomplete: boolean;
 }
-export const defaults: Settings = { installed: true, disk: true, required: true, download: true, style: "classic", style_colors: {} };
+export const defaults: Settings = { installed: true, disk: true, required: true, download: true, style: "classic", portrait_position: "top", landscape_position: "right", style_colors: {} };
 export const getSettings = callable<[], Settings>("get_settings");
-export const setSetting = callable<["installed" | "disk" | "required" | "download" | "style", boolean | OverlayStyle], Settings>("set_setting");
+export const setSetting = callable<["installed" | "disk" | "required" | "download" | "style" | "portrait_position" | "landscape_position", boolean | OverlayStyle | Placement], Settings>("set_setting");
 export const getInstalledSize = callable<[number], InstalledSize | null>("get_installed_size");
 
 export const getEstimate = callable<[number, string], { download: number } | null>("get_estimate");
