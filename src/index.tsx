@@ -26,7 +26,7 @@ function openColorPicker(picker: (close: () => void, restore: () => void) => Rea
   const target = event.currentTarget as Element;
   const panel = target.closest('[role="tabpanel"]');
   const scrollTop = panel?.scrollTop;
-  pendingFocus = { id: target.closest<HTMLElement>("[data-size-color]")?.dataset.sizeColor || "", scroll: scrollTop ?? 0 };
+  pendingFocus = { id: target.closest<HTMLElement>("[data-size-focus]")?.dataset.sizeFocus || "", scroll: scrollTop ?? 0 };
   const controller = (window as any).FocusNavController;
   const tree = controller?.GetActiveContext?.()?.m_rgGamepadNavigationTrees?.find(
     (item: any) => item.Root?.Element?.contains(target),
@@ -56,11 +56,19 @@ function openColorPicker(picker: (close: () => void, restore: () => void) => Rea
 
 function ColorButton({ id, onClick, children }: { id: string; onClick: (event: MouseEvent, navigation: NavigationHandle | null) => void; children: React.ReactNode }) {
   const navigation = useRef<NavigationHandle>(null);
-  return <Navigation data-size-color={id} navRef={navigation} flow-children="column"><ButtonItem layout="below" onClick={(event) => onClick(event, navigation.current)}>{children}</ButtonItem></Navigation>;
+  return <Navigation data-size-focus={id} navRef={navigation} flow-children="column"><ButtonItem layout="below" onClick={(event) => onClick(event, navigation.current)}>{children}</ButtonItem></Navigation>;
 }
 
 let panelSettings: Settings = defaults;
 const queueSettings = createSettingsQueue<Settings>();
+
+function rememberSelector(event: React.MouseEvent<HTMLDivElement>) {
+  const button = (event.target as Element).closest('[role="combobox"]');
+  if (!button) return;
+  const wrapper = button.closest<HTMLElement>("[data-size-focus]");
+  const panel = button.closest('[role="tabpanel"]');
+  if (wrapper?.dataset.sizeFocus) pendingFocus = { id: wrapper.dataset.sizeFocus, scroll: panel?.scrollTop ?? 0 };
+}
 
 function Content() {
   useSyncExternalStore(subscribeLocale, getLocale);
@@ -74,7 +82,7 @@ function Content() {
     const controller = (window as any).FocusNavController;
     const tree = controller?.GetActiveContext?.()?.m_rgGamepadNavigationTrees?.find((item: any) => item.id === "QuickAccess-NA");
     const root = tree?.Root?.Element as HTMLElement | undefined;
-    const target = Array.from(root?.querySelectorAll("button") || []).find((button) => button.closest<HTMLElement>("[data-size-color]")?.dataset.sizeColor === pending.id);
+    const target = Array.from(root?.querySelectorAll("button") || []).find((button) => button.closest<HTMLElement>("[data-size-focus]")?.dataset.sizeFocus === pending.id);
     if (!target) return;
     const findNode = (node: any): any => {
       if (!node) return undefined;
@@ -129,17 +137,17 @@ function Content() {
   </PanelSection>
   <PanelSection title={t("styling")}>
     <div className="size-viewer-selectors">
-    <PanelSectionRow><DropdownItem layout="below" label={t("overlayStyle")} menuLabel={t("overlayStyle")}
+    <PanelSectionRow><div data-size-focus="selector:style" onClickCapture={rememberSelector}><DropdownItem layout="below" label={t("overlayStyle")} menuLabel={t("overlayStyle")}
       selectedOption={settings.style} rgOptions={styleOptions.map((style) => ({ label: t(style), data: style }))}
-      onChange={(option) => change("style", option.data as OverlayStyle)} /></PanelSectionRow>
+      onChange={(option) => change("style", option.data as OverlayStyle)} /></div></PanelSectionRow>
     </div>
   </PanelSection>
   <PanelSection title={t("accent")}>
     <div className="size-viewer-selectors">
     {(["accent_installed_mode", "accent_uninstalled_mode"] as const).map((key) => <PanelSectionRow key={key}>
-      <DropdownItem layout="below" label={t(key === "accent_installed_mode" ? "installedAccentMode" : "uninstalledAccentMode")}
+      <div data-size-focus={`selector:${key}`} onClickCapture={rememberSelector}><DropdownItem layout="below" label={t(key === "accent_installed_mode" ? "installedAccentMode" : "uninstalledAccentMode")}
         selectedOption={settings[key]} rgOptions={accentModes.map((mode) => ({ label: t(mode), data: mode }))}
-        onChange={(option) => change(key, option.data as AccentMode)} />
+        onChange={(option) => change(key, option.data as AccentMode)} /></div>
     </PanelSectionRow>)}
     {(settings.accent_installed_mode !== "hidden" || settings.accent_uninstalled_mode !== "hidden") && <PanelSectionRow>
       <SliderField label={t("accentThickness")} value={settings.accent_thickness} min={1} max={10} step={1} showValue onChange={(value) => change("accent_thickness", value)} />
@@ -149,9 +157,9 @@ function Content() {
   <PanelSection title={t("placement")}>
     <div className="size-viewer-selectors">
     {(["portrait_position", "landscape_position"] as const).map((key) => <PanelSectionRow key={key}>
-      <DropdownItem layout="below" label={t(key === "portrait_position" ? "portraitPosition" : "landscapePosition")}
+      <div data-size-focus={`selector:${key}`} onClickCapture={rememberSelector}><DropdownItem layout="below" label={t(key === "portrait_position" ? "portraitPosition" : "landscapePosition")}
         selectedOption={settings[key]} rgOptions={placementOptions.map((position) => ({ label: t(position), data: position }))}
-        onChange={(option) => change(key, option.data as Placement)} />
+        onChange={(option) => change(key, option.data as Placement)} /></div>
     </PanelSectionRow>)}
     </div>
   </PanelSection>
