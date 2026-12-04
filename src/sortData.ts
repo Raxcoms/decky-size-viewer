@@ -2,7 +2,7 @@ import { LibrarySort, SortableGame, preferLive } from "./librarySort";
 import { getEstimate, getInstalledSize, getSizeCache, putSizeCache, CachedValue } from "./api";
 import { createCacheWriter } from "./cacheWriter";
 import { requiredSpaceUpdate } from "./requiredSpace";
-import { needsSortRefresh } from "./sortRefresh";
+import { createSortFreshness } from "./sortRefresh";
 import { isInstalledLocally, SteamApp } from "./steam";
 import { applySortMeasurement, overlayMeasurements, subscribeMeasurements } from "./overlay";
 
@@ -10,7 +10,7 @@ export interface LibraryApp extends SteamApp { display_name?: string }
 
 export function createSortData(onChange: () => void, onFailure: (error: unknown) => void) {
   const values = new Map<string, CachedValue>();
-  const checked = new Map<string, number>();
+  const freshness = createSortFreshness();
   const unavailableRequired = new Set<number>();
   const invalidatedRequired = new Set<number>();
   const writer = createCacheWriter<CachedValue>(putSizeCache, console.error, 5000);
@@ -103,18 +103,23 @@ export function createSortData(onChange: () => void, onFailure: (error: unknown)
     const token = generation;
     let index = 0;
     const next = () => {
-      if (!active || token !== generation || index >= candidates.length) return;
+      if (!active || token !== generation) return;
+      if (index >= candidates.length) {
+        const delay = freshness.nextDelay(candidates.map((app) => keyFor(app, mode)), Date.now());
+        if (delay !== undefined) timer = setTimeout(() => { timer = undefined; index = 0; next(); }, delay);
+        return;
+      }
       timer = setTimeout(async () => {
         timer = undefined;
         const app = candidates[index++];
         const key = keyFor(app, mode);
-        if (!needsSortRefresh(checked.get(key), Date.now())) { next(); return; }
+        if (!freshness.needsRefresh(key, Date.now())) { next(); return; }
         try {
           const value = mode === "disk" ? await getInstalledSize(app.appid)
             : mode === "download" ? await getEstimate(app.appid, app.has_native_linux_binaries ? "linux" : "windows")
               : await required(app);
           if (active && token === generation) {
-            checked.set(key, Date.now());
+            freshness.mark(key, Date.now());
             if (value !== undefined && (value !== null || mode === "required")) {
               const invalidate = mode === "required" && value === null;
               if (mode === "required" && !invalidate) {
@@ -127,7 +132,7 @@ export function createSortData(onChange: () => void, onFailure: (error: unknown)
             }
           }
         } catch (error) {
-          if (active && token === generation) checked.set(key, Date.now());
+          if (active && token === generation) freshness.mark(key, Date.now());
           console.error("Size Viewer could not refresh sort data", error);
         }
         next();
