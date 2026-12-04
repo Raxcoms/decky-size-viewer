@@ -222,8 +222,8 @@ function scan(): void {
       Object.assign(badge.style, {
         top: position === "bottom" ? "auto" : "0", bottom: position === "bottom" ? "0" : "auto",
         left: position === "right" ? "auto" : "0", right: position === "right" ? "0" : "auto",
-        width: side ? (inSearch ? "42%" : "52%") : "100%", height: side ? "100%" : "auto",
-        padding: position === "right" ? "3px 2px 3px 5px" : position === "left" ? "3px 5px 3px 2px" : "5px 6px 6px",
+        width: side ? (inSearch ? "38%" : "46%") : "100%", height: side ? "100%" : "auto",
+        padding: side ? "3px 5px" : "5px 6px 6px",
         borderTop: position === "top" ? accent : "0", borderBottom: position === "bottom" ? accent : "0",
         borderLeft: position === "left" ? accent : "0", borderRight: position === "right" ? accent : "0",
         flexDirection: side ? "column" : "row", flexWrap: side ? "nowrap" : "wrap",
