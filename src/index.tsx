@@ -7,6 +7,28 @@ import { getLocale, startLocale, subscribeLocale, t } from "./i18n";
 import { ColorPicker } from "./ColorPicker";
 import { AccentMode, AccentStatus, accentDefaults, accentModes, ColorRole, colorParts, colorRoles, colorsFor, diskColor, disksFor, OverlayStyle, Placement, placementOptions, styleOptions } from "./styles";
 
+function openColorPicker(picker: (close: () => void) => React.ReactNode, event: MouseEvent) {
+  const target = event.currentTarget as Element;
+  const controller = (window as any).FocusNavController;
+  const tree = controller?.GetActiveNavTree?.();
+  const findNode = (node: any): any => {
+    if (!node) return undefined;
+    if (node.Element === target || target.contains(node.Element)) return node;
+    for (const child of node.m_rgChildren || []) {
+      const found = findNode(child);
+      if (found) return found;
+    }
+    return undefined;
+  };
+  const node = findNode(tree?.Root);
+  const modal = showModal(picker(() => modal.Close()));
+  void modal.ClosedPromise.then(() => {
+    window.setTimeout(() => {
+      if (tree?.IsActiveFocusNavTree?.() && target.isConnected) node?.BTakeFocus?.();
+    }, 100);
+  });
+}
+
 function Content() {
   useSyncExternalStore(subscribeLocale, getLocale);
   const [settings, setSettings] = useState<Settings>(defaults);
@@ -20,15 +42,15 @@ function Content() {
     const style = settings.style;
     const [h, saturation, lightness, alpha] = colorParts(colorsFor(style, settings.style_colors)[role]);
     const labels = { background: "backgroundColor", text: "textColor", accent: "accentColor" } as const;
-    const modal = showModal(<ColorPicker closeModal={() => modal.Close()} title={t(labels[role])}
+    openColorPicker((close) => <ColorPicker closeModal={close} title={t(labels[role])}
       initial={[h, saturation, lightness, alpha]}
-      onConfirm={(color) => void setStyleColor(style, role, color).then(apply).catch(console.error)} />, (event.currentTarget as Element).ownerDocument.defaultView || undefined);
+      onConfirm={(color) => void setStyleColor(style, role, color).then(apply).catch(console.error)} />, event);
   };
   const folders = (window as any).installFolderStore?.AllInstallFolders || [];
   const disks = disksFor(folders);
   const chooseAccent = (status: AccentStatus | "disk", key: string, label: string, color: string, event: MouseEvent) => {
-    const modal = showModal(<ColorPicker closeModal={() => modal.Close()} title={label}
-      initial={colorParts(color)} onConfirm={(value) => void setAccentColor(status, key, value).then(apply).catch(console.error)} />, (event.currentTarget as Element).ownerDocument.defaultView || undefined);
+    openColorPicker((close) => <ColorPicker closeModal={close} title={label}
+      initial={colorParts(color)} onConfirm={(value) => void setAccentColor(status, key, value).then(apply).catch(console.error)} />, event);
   };
   const colors = colorsFor(settings.style, settings.style_colors);
   const labels = { background: "backgroundColor", text: "textColor", accent: "accentColor" } as const;

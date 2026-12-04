@@ -18,7 +18,7 @@ export function ColorPicker({ title, initial, onConfirm, closeModal }: Props) {
   const color = `hsla(${hue}, ${saturation}%, ${lightness}%, ${alpha})`;
   const tracks = colorTracks(hue, saturation, lightness);
   const track = gamepadSliderClasses.SliderTrack;
-  return <ConfirmModal onCancel={closeModal} onOK={() => { onConfirm(color); closeModal(); }} bAllowFullSize>
+  return <ConfirmModal strTitle={title} onCancel={closeModal} onOK={() => { onConfirm(color); closeModal(); }} bAllowFullSize>
     <style>{`
       .size-viewer-color-picker .${track} { --left-track-color: transparent; --colored-toggles-main-color: transparent; }
       .size-viewer-hue .${track} { background: ${tracks.hue}; }
@@ -28,7 +28,7 @@ export function ColorPicker({ title, initial, onConfirm, closeModal }: Props) {
     `}</style>
     <div className="size-viewer-color-picker">
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-        <strong>{title}</strong>
+        <span />
         <div style={{ width: 40, height: 40, background: checkerboard, backgroundSize: "12px 12px", border: "1px solid #aaa" }}>
           <div style={{ width: "100%", height: "100%", background: color }} />
         </div>
