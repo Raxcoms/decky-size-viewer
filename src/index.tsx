@@ -32,8 +32,7 @@ function Content() {
   };
   const colors = colorsFor(settings.style, settings.style_colors);
   const labels = { background: "backgroundColor", text: "textColor", accent: "accentColor" } as const;
-  return <div className="size-viewer-panel">
-  <style>{`.size-viewer-panel > div > div:first-child > div { color: #66c0f4; }`}</style>
+  return <>
   <PanelSection title={t("installedTitles")}>
     <div onFocusCapture={(event) => {
       const panel = event.currentTarget.closest('[role="tabpanel"]');
@@ -87,7 +86,7 @@ function Content() {
     })}
     <PanelSectionRow><ButtonItem layout="below" onClick={() => void resetStyleColors(settings.style).then(apply).catch(console.error)}>{t("resetStyle")}</ButtonItem></PanelSectionRow>
   </PanelSection>
-  </div>;
+  </>;
 }
 
 export default definePlugin(() => {
