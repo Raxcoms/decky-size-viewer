@@ -211,12 +211,25 @@ function scan(): void {
       });
       root.appendChild(badge);
     }
-    const content = JSON.stringify(lines);
+    const layout = inSearch ? "search" : "library";
+    if (badge.dataset.layout !== layout) {
+      badge.dataset.layout = layout;
+      Object.assign(badge.style, inSearch ? {
+        left: "auto", right: "0", width: "42%", height: "100%", padding: "3px 5px",
+        borderTop: "0", borderRight: "2px solid #66c0f4", flexDirection: "column",
+        flexWrap: "nowrap", justifyContent: "center", gap: "2px",
+      } : {
+        left: "0", right: "auto", width: "100%", height: "auto", padding: "5px 6px 6px",
+        borderTop: "2px solid #66c0f4", borderRight: "0", flexDirection: "row",
+        flexWrap: "wrap", justifyContent: "normal", gap: "4px 5px",
+      });
+    }
+    const content = JSON.stringify([layout, lines]);
     if (badge.dataset.content !== content) {
       badge.dataset.content = content;
       badge.replaceChildren(...lines.map(({ label, value }) => {
         const item = doc.createElement("div");
-        Object.assign(item.style, { flex: "1 1 max-content", minWidth: "0", maxWidth: "100%" });
+        Object.assign(item.style, { flex: inSearch ? "0 1 auto" : "1 1 max-content", minWidth: "0", maxWidth: "100%" });
         const caption = doc.createElement("div");
         const amount = doc.createElement("div");
         Object.assign(caption.style, { fontSize: "9px", fontWeight: "500", lineHeight: "1.2", color: "#b8d4e5" });
