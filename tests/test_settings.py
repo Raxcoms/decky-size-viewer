@@ -19,6 +19,13 @@ class SettingsTests(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(plugin.settings["installed"])
             self.assertEqual(plugin.settings["portrait_position"], "top")
             self.assertEqual(plugin.settings["landscape_position"], "right")
+            self.assertEqual(plugin.settings["advanced_colors"], {})
+            await plugin.set_advanced_colors("classic", True)
+            await plugin.set_advanced_colors("glass", False)
+            with self.assertRaises(ValueError):
+                await plugin.set_advanced_colors("classic", 1)
+            with self.assertRaises(ValueError):
+                await plugin.set_advanced_colors("solid", True)
             await plugin.set_setting("portrait_position", "bottom")
             await plugin.set_style_color("glass", "text", "hsla(1, 2%, 3%, 1)")
             await plugin.set_style_color("classic", "text", "hsla(4, 5%, 6%, 1)")
@@ -26,6 +33,7 @@ class SettingsTests(unittest.IsolatedAsyncioTestCase):
             restored = module.Plugin()
             await restored._main()
             self.assertEqual(restored.settings["portrait_position"], "bottom")
+            self.assertEqual(restored.settings["advanced_colors"], {"classic": True, "glass": False})
             self.assertNotIn("glass", restored.settings["style_colors"])
             self.assertEqual(restored.settings["style_colors"]["classic"]["text"], "hsla(4, 5%, 6%, 1)")
             (root / "settings.json").write_text(json.dumps({"style": "solid", "style_colors": {"solid": {"text": "hsla(4, 5%, 6%, 1)"}}}))

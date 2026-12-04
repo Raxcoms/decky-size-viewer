@@ -1,7 +1,7 @@
 import { definePlugin } from "@decky/api";
 import { ButtonItem, DropdownItem, PanelSection, PanelSectionRow, ToggleField, showModal, staticClasses } from "@decky/ui";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { defaults, getSettings, resetStyleColors, Settings, setSetting, setStyleColor, setAccentColor } from "./api";
+import { defaults, getSettings, resetStyleColors, Settings, setSetting, setStyleColor, setAccentColor, setAdvancedColors } from "./api";
 import { startOverlay, updateSettings } from "./overlay";
 import { getLocale, startLocale, subscribeLocale, t } from "./i18n";
 import { ColorPicker } from "./ColorPicker";
@@ -10,7 +10,7 @@ import { AccentMode, AccentStatus, accentDefaults, accentModes, ColorRole, color
 function Content() {
   useSyncExternalStore(subscribeLocale, getLocale);
   const [settings, setSettings] = useState<Settings>(defaults);
-  const [advanced, setAdvanced] = useState(false);
+  const advanced = settings.advanced_colors[settings.style] ?? false;
   useEffect(() => { void getSettings().then(setSettings).catch(console.error); }, []);
   const change = (key: "installed" | "disk" | "required" | "download" | "style" | "portrait_position" | "landscape_position" | "accent_installed_mode" | "accent_uninstalled_mode", value: boolean | OverlayStyle | Placement | AccentMode) => {
     void setSetting(key, value).then((next) => { setSettings(next); updateSettings(next); }).catch(console.error);
@@ -63,7 +63,7 @@ function Content() {
         onChange={(option) => change(key, option.data as Placement)} />
     </PanelSectionRow>)}
     </div>
-    <PanelSectionRow><ToggleField label={t("advancedColors")} checked={advanced} onChange={setAdvanced} /></PanelSectionRow>
+    <PanelSectionRow><ToggleField label={t("advancedColors")} checked={advanced} onChange={(value) => void setAdvancedColors(settings.style, value).then(apply).catch(console.error)} /></PanelSectionRow>
     {advanced && colorRoles(settings.style).filter((role) => role !== "accent" || (settings.accent_installed_mode === "solid" || settings.accent_uninstalled_mode === "solid")).map((role) => <PanelSectionRow key={role}>
       <ButtonItem layout="below" onClick={() => chooseColor(role)}>
         <span style={{ display: "flex", width: "100%", textAlign: "left", alignItems: "center", justifyContent: "flex-start", gap: 8 }}>

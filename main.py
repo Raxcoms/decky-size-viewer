@@ -17,7 +17,7 @@ from size_viewer.cache import SizeCache
 from size_viewer.appearance import STYLES, PLACEMENTS, ROLES, valid_color, valid_style_colors, ACCENT_MODES, ACCENT_STATUSES, valid_accent_colors
 
 
-DEFAULTS = {"installed": True, "disk": True, "required": True, "download": True, "style": "classic", "portrait_position": "top", "landscape_position": "right", "style_colors": {}, "accent_installed_mode": "dynamic", "accent_uninstalled_mode": "dynamic", "accent_colors": {}, "disk_colors": {}}
+DEFAULTS = {"installed": True, "disk": True, "required": True, "download": True, "style": "classic", "portrait_position": "top", "landscape_position": "right", "style_colors": {}, "advanced_colors": {}, "accent_installed_mode": "dynamic", "accent_uninstalled_mode": "dynamic", "accent_colors": {}, "disk_colors": {}}
 
 
 class Plugin:
@@ -42,6 +42,10 @@ class Plugin:
                 if isinstance(saved.get(key), str) and saved[key] in PLACEMENTS:
                     self.settings[key] = saved[key]
             self.settings["style_colors"] = valid_style_colors(saved.get("style_colors"))
+            advanced = saved.get("advanced_colors")
+            if isinstance(advanced, dict):
+                self.settings["advanced_colors"] = {style: value for style, value in advanced.items()
+                                                    if style in STYLES and type(value) is bool}
             if saved.get("style") == "solid" and "classic" not in self.settings["style_colors"]:
                 old_colors = saved.get("style_colors")
                 old_colors = old_colors.get("solid", {}) if isinstance(old_colors, dict) else {}
@@ -67,6 +71,13 @@ class Plugin:
             raise ValueError("Invalid setting")
         async with self.lock:
             return self._save_settings({**self.settings, key: value})
+
+    async def set_advanced_colors(self, style: str, enabled: bool):
+        if not isinstance(style, str) or style not in STYLES or type(enabled) is not bool:
+            raise ValueError("Invalid advanced color setting")
+        async with self.lock:
+            advanced = {**self.settings["advanced_colors"], style: enabled}
+            return self._save_settings({**self.settings, "advanced_colors": advanced})
 
     async def set_style_color(self, style: str, role: str, color: str):
         if style not in STYLES or role not in ROLES or not valid_color(color):
