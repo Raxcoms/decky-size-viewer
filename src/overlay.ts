@@ -36,6 +36,20 @@ let generation = 0;
 let librarySpace: any[] | undefined;
 let refreshingSpace = false;
 let assetClasses: Record<string, string> | undefined;
+const measurementListeners = new Set<() => void>();
+
+export function subscribeMeasurements(listener: () => void): () => void {
+  measurementListeners.add(listener);
+  return () => { measurementListeners.delete(listener); };
+}
+
+export function overlayMeasurements(app: SteamApp) {
+  const platform = app.has_native_linux_binaries ? "linux" : "windows";
+  return { installed: cache.get(app.appid)?.value, required: details.get(app.appid),
+    download: estimates.get(`${app.appid}:${platform}`)?.value };
+}
+
+function measurementsChanged(): void { measurementListeners.forEach((listener) => listener()); }
 
 function formatSize(bytes: number): string { return formatBytes(bytes, getLocale()); }
 
@@ -60,6 +74,7 @@ function loadCachedSizes(): void {
         hydrateMeasurement(estimates, estimateKey, value);
       }
     }
+    measurementsChanged();
     schedule();
   }).catch((error) => console.error("Size Viewer could not load cached sizes", error));
 }
@@ -79,6 +94,7 @@ function requestDetails(id: number): void {
       unavailable = bytes === null;
       if (bytes !== null && details.get(id) !== bytes) {
         details.set(id, bytes);
+        measurementsChanged();
         queueCache(`required:${id}`, bytes);
         schedule();
       }
@@ -89,6 +105,7 @@ function requestDetails(id: number): void {
         subscriptions.delete(id);
         if (active && current === generation && unavailable) {
           details.set(id, null);
+          measurementsChanged();
           queueCache(`required:${id}`, null);
           schedule();
         }
@@ -110,9 +127,11 @@ function requestEstimate(id: number, platform: string): void {
     if (!active || current !== generation) return;
     if (value) {
       estimates.set(key, { value, time: Date.now() });
+      measurementsChanged();
       queueCache(`${platform === "linux" ? "download-linux" : "download"}:${id}`, value);
     } else {
       estimates.set(key, { value: null, time: Date.now() });
+      measurementsChanged();
       queueCache(`${platform === "linux" ? "download-linux" : "download"}:${id}`, null);
     }
   }).catch((error) => {
@@ -131,6 +150,7 @@ function requestSize(id: number): void {
       const value = await getInstalledSize(id);
       if (!active || current !== generation) return;
       cache.set(id, { value, time: Date.now() });
+      measurementsChanged();
       queueCache(`installed:${id}`, value);
     } catch (error) {
       console.error("Size Viewer storage scan failed", error);

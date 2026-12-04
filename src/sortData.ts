@@ -1,7 +1,8 @@
-import { LibrarySort, SortableGame } from "./librarySort";
+import { LibrarySort, SortableGame, preferLive } from "./librarySort";
 import { getEstimate, getInstalledSize, getSizeCache, putSizeCache, CachedValue } from "./api";
 import { createCacheWriter } from "./cacheWriter";
 import { isInstalledLocally, SteamApp } from "./steam";
+import { overlayMeasurements, subscribeMeasurements } from "./overlay";
 
 export interface LibraryApp extends SteamApp { display_name?: string }
 
@@ -15,6 +16,7 @@ export function createSortData(onChange: () => void) {
   let jobKey = "";
   let owner = 0;
   let active = true;
+  const unsubscribe = subscribeMeasurements(onChange);
   writer.start();
   void getSizeCache().then((entries) => {
     if (!active) return;
@@ -91,9 +93,10 @@ export function createSortData(onChange: () => void) {
   };
   const game = (app: LibraryApp): SortableGame => {
     const installed = isInstalledLocally(app);
-    const size = values.get(`installed:${app.appid}`);
-    const download = values.get(keyFor(app, "download"));
-    const required = values.get(`required:${app.appid}`);
+    const live = overlayMeasurements(app);
+    const size = preferLive(live.installed, values.get(`installed:${app.appid}`));
+    const download = preferLive(live.download, values.get(keyFor(app, "download")));
+    const required = preferLive(live.required, values.get(`required:${app.appid}`));
     return { appid: app.appid, name: app.display_name || "", installed,
       installedBytes: size && typeof size === "object" && "bytes" in size ? size.bytes : undefined,
       library: size && typeof size === "object" && "library" in size ? size.library : null,
@@ -101,5 +104,5 @@ export function createSortData(onChange: () => void) {
       download: download && typeof download === "object" && "download" in download ? download.download : undefined,
       required: typeof required === "number" ? required : undefined };
   };
-  return { start, game, stop() { active = false; clear(); writer.stop(); } };
+  return { start, game, stop() { active = false; clear(); unsubscribe(); writer.stop(); } };
 }

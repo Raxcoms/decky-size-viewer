@@ -11,6 +11,10 @@ export interface SortableGame {
   incomplete?: boolean;
 }
 
+export function preferLive<T>(live: T | null | undefined, cached: T | null | undefined): T | null | undefined {
+  return live === undefined ? cached : live;
+}
+
 export interface GameSection {
   key: string;
   games: SortableGame[];

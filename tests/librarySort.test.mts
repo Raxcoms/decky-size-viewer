@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { groupGames, type SortableGame } from "../src/librarySort.ts";
+import { groupGames, preferLive, type SortableGame } from "../src/librarySort.ts";
 
 const gib = 1024 ** 3;
 const games: SortableGame[] = [
@@ -26,4 +26,13 @@ test("groups installed titles by library and sorts each by measured size", () =>
   assert.deepEqual(groupGames(games, "disk").map((s) => [s.key, s.games.map((g) => g.appid)]), [
     ["disk:/disk/a", [4]], ["disk:/disk/b", [5, 3]], ["unknown", [6]], ["uninstalled", [1, 2, 7]],
   ]);
+});
+
+test("live overlay measurements take precedence over the cached sort snapshot", () => {
+  const cached = 2 * gib;
+  assert.equal(preferLive(6 * gib, cached), 6 * gib);
+  assert.equal(preferLive(undefined, cached), cached);
+  assert.equal(preferLive(null, cached), null);
+  const game: SortableGame = { appid: 8, name: "Game", installed: false, required: preferLive(25 * gib, undefined) ?? undefined };
+  assert.equal(groupGames([game], "required")[0].key, "over20");
 });
