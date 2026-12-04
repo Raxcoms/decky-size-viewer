@@ -6,7 +6,7 @@ import { applySortMeasurement, overlayMeasurements, subscribeMeasurements } from
 
 export interface LibraryApp extends SteamApp { display_name?: string }
 
-export function createSortData(onChange: () => void) {
+export function createSortData(onChange: () => void, onFailure: (error: unknown) => void) {
   const values = new Map<string, CachedValue>();
   const writer = createCacheWriter<CachedValue>(putSizeCache, console.error, 5000);
   let generation = 0;
@@ -37,7 +37,7 @@ export function createSortData(onChange: () => void) {
     if (timer !== undefined) clearTimeout(timer);
     timer = undefined;
     cancelDetails?.();
-    activeSubscription?.unregister();
+    try { activeSubscription?.unregister?.(); } catch (error) { console.error(error); }
     activeSubscription = undefined;
     jobKey = "";
   };
@@ -47,7 +47,7 @@ export function createSortData(onChange: () => void) {
       if (done) return;
       done = true;
       clearTimeout(timeout);
-      activeSubscription?.unregister();
+      try { activeSubscription?.unregister?.(); } catch (error) { console.error(error); }
       activeSubscription = undefined;
       cancelDetails = undefined;
       resolve(value);
@@ -55,14 +55,21 @@ export function createSortData(onChange: () => void) {
     const timeout = setTimeout(() => finish(null), 4000);
     cancelDetails = () => finish(null);
     const api = (window as any).SteamClient?.Apps;
-    if (!api?.RegisterForAppDetails) return finish(null);
+    if (typeof api?.RegisterForAppDetails !== "function") {
+      onFailure(new Error("Steam app details are unavailable"));
+      return finish(null);
+    }
     try {
       activeSubscription = api.RegisterForAppDetails(app.appid, (detail: any) => {
         const size = Number(detail?.lDiskSpaceRequiredBytes);
         if (Number.isSafeInteger(size) && size > 0) finish(size);
       });
-      if (done) { activeSubscription?.unregister(); activeSubscription = undefined; }
-    } catch { finish(null); }
+      if (done) { try { activeSubscription?.unregister?.(); } catch (error) { console.error(error); } activeSubscription = undefined; }
+      else if (typeof activeSubscription?.unregister !== "function") {
+        onFailure(new Error("Steam app details subscription is unavailable"));
+        finish(null);
+      }
+    } catch (error) { onFailure(error); finish(null); }
   });
   const start = (apps: readonly LibraryApp[], mode: LibrarySort | undefined) => {
     if (!mode || !active) { clear(); return () => {}; }

@@ -21,7 +21,6 @@ export function startLibrarySorting(onFailure: (error: unknown) => void): () => 
     notifyTimer = setTimeout(() => { notifyTimer = undefined; revision++; listeners.forEach((listener) => listener()); }, 500);
   };
   const initial = localStorage.getItem(storageKey);
-  const data = createSortData(notify);
   let mode: LibrarySort | undefined = choices.find((choice) => choice === initial);
   const guard = createFeatureGuard((error) => {
     mode = undefined;
@@ -33,6 +32,7 @@ export function startLibrarySorting(onFailure: (error: unknown) => void): () => 
       onFailure(error);
     });
   });
+  const data = createSortData(notify, (error) => guard.fail(error));
   const setMode = (value?: LibrarySort) => {
     mode = value;
     if (value) localStorage.setItem(storageKey, value); else localStorage.removeItem(storageKey);
@@ -249,12 +249,12 @@ export function startLibrarySorting(onFailure: (error: unknown) => void): () => 
     active = false;
     revision++;
     listeners.forEach((listener) => listener());
-    routerHook.removePatch("/library", routePatch);
+    try { routerHook.removePatch("/library", routePatch); } catch (error) { console.error(error); }
     for (const reference of patches.reverse()) {
       const patch = reference.deref();
       try { if (patch && !patch.hasUnpatched) patch.unpatch(); } catch (error) { console.error(error); }
     }
-    data.stop();
+    try { data.stop(); } catch (error) { console.error(error); }
     if (notifyTimer !== undefined) clearTimeout(notifyTimer);
     listeners.clear();
   };
