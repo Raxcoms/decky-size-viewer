@@ -1,6 +1,7 @@
 {
   "name": "decky-size-viewer",
   "version": "1.0.0",
+  "license": "MIT",
   "type": "module",
   "packageManager": "pnpm@9.15.0",
   "description": "Game storage information in the Steam library",

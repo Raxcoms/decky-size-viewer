@@ -59,7 +59,7 @@ jobs:
           REVISION: ${{ steps.version.outputs.revision }}
         run: |
           mkdir -p package/size-viewer
-          cp -r dist size_viewer main.py plugin.json package.json README.md package/size-viewer/
+          cp -r dist size_viewer main.py plugin.json package.json README.md LICENSE package/size-viewer/
           find package -type d -name __pycache__ -prune -exec rm -rf {} +
           if [[ -n "$REVISION" ]]; then
             node -e 'const fs = require("fs"); const p = "package/size-viewer/package.json"; const data = JSON.parse(fs.readFileSync(p)); data.version += "+" + process.env.REVISION; fs.writeFileSync(p, JSON.stringify(data, null, 2) + "\n");'
