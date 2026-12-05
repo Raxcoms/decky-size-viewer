@@ -149,7 +149,7 @@ export function startLibrarySorting(onFailure: (error: unknown) => void): () => 
       const appKey = guard.run(() => apps.map((app) => `${app.appid}:${app.local_per_client_data?.installed === true}:${app.has_native_linux_binaries === true}`).join(","), () => "");
       React.useEffect(() => guard.run(() => data.start(apps, current), () => () => {}), [appKey, current]);
       const refs = React.useRef(new Map<string, { section: React.RefObject<any>; items: React.RefObject<any> }>());
-      const labelsFor = React.useRef(createSectionLabels());
+      const labelsFor = React.useRef(new Map<string, ReturnType<typeof createSectionLabels>>());
       const tree = original(props);
       if (!current) return tree;
       return guard.run(() => {
@@ -166,7 +166,10 @@ export function startLibrarySorting(onFailure: (error: unknown) => void): () => 
             return { ...game, library: librarySortPath(folders, game.library, disks) };
           }), current);
           const template = sections[0];
-          const labels = labelsFor.current(groups.map((group) => ({ key: `${current}:${group.key}`, label: sectionLabel(group.key, current) })));
+          const labelScope = `${current}:${getLocale()}`;
+          let labeler = labelsFor.current.get(labelScope);
+          if (!labeler) { labeler = createSectionLabels(); labelsFor.current.set(labelScope, labeler); }
+          const labels = labeler(groups.map((group) => ({ key: group.key, label: sectionLabel(group.key, current) })));
           const childSections = groups.map((group, index) => {
             let ref = refs.current.get(group.key);
             if (!ref) { ref = { section: React.createRef(), items: React.createRef() }; refs.current.set(group.key, ref); }
