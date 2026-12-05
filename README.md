@@ -20,7 +20,9 @@ Choose the information to show separately for installed and uninstalled titles:
 
 A locally installed title uses its installed information. A game installed on another computer can still show its local download and space estimates. The plugin saves the last known values for quick display and refreshes visible titles in the background.
 
-Download estimates use the public branch, English language depots, and native Linux depots when available; otherwise they use Windows depots. Optional DLC, shared depots, language choices, compatibility-tool overrides, and stale or missing Steam metadata can make the actual download different. Some estimates may be unavailable.
+To regenerate saved measurements, select **Clear cached data** at the bottom of the Size Viewer panel and confirm. The plugin then reloads information in the background.
+
+Download estimates use the public branch, English language depots, and native Linux depots when available; otherwise they use Windows depots. Optional DLC, shared depots, language choices, compatibility-tool overrides, and stale or missing Steam metadata can make the actual download different. Estimates are unavailable when Steam's depot metadata is inconsistent.
 
 For non-Steam shortcuts, Steam does not reliably identify the game directory. When compatibility or shader data is available, the plugin shows that known portion as **At least**; it cannot determine the full size or disk in every case.
 
