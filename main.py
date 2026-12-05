@@ -11,13 +11,13 @@ plugin_dir = str(Path(__file__).resolve().parent)
 if plugin_dir not in sys.path:
     sys.path.insert(0, plugin_dir)
 
-from size_viewer.storage import installed_size
+from size_viewer.storage import installed_size, library_disks
 from size_viewer.appinfo import AppInfo
 from size_viewer.cache import SizeCache
 from size_viewer.appearance import STYLES, PLACEMENTS, ROLES, valid_color, valid_style_colors, ACCENT_MODES, ACCENT_STATUSES, valid_accent_colors
 
 
-DEFAULTS = {"installed": True, "disk": True, "required": True, "download": True, "style": "classic", "portrait_position": "top", "landscape_position": "right", "style_colors": {}, "advanced_colors": {}, "accent_thickness": 2, "accent_installed_mode": "dynamic", "accent_uninstalled_mode": "dynamic", "accent_colors": {}, "disk_colors": {}, "style_accent_colors": {}, "style_disk_colors": {}}
+DEFAULTS = {"installed": True, "disk": True, "required": True, "download": True, "custom_sort": True, "style": "classic", "portrait_position": "top", "landscape_position": "right", "style_colors": {}, "advanced_colors": {}, "accent_thickness": 2, "accent_installed_mode": "dynamic", "accent_uninstalled_mode": "dynamic", "accent_colors": {}, "disk_colors": {}, "style_accent_colors": {}, "style_disk_colors": {}}
 
 
 class Plugin:
@@ -32,10 +32,16 @@ class Plugin:
 
     async def _main(self):
         await asyncio.to_thread(self.cache.load)
+        migration = Path(decky.DECKY_PLUGIN_RUNTIME_DIR) / "download-cache-v2"
+        if not migration.exists():
+            stale = {key: None for key in self.cache.entries if key.startswith(("download:", "download-linux:"))}
+            await asyncio.to_thread(self.cache.update, stale)
+            migration.parent.mkdir(parents=True, exist_ok=True)
+            migration.touch()
         path = Path(decky.DECKY_PLUGIN_SETTINGS_DIR) / "settings.json"
         try:
             saved = json.loads(path.read_text(encoding="utf-8"))
-            self.settings.update({key: saved[key] for key in ("installed", "disk", "required", "download") if isinstance(saved.get(key), bool)})
+            self.settings.update({key: saved[key] for key in ("installed", "disk", "required", "download", "custom_sort") if isinstance(saved.get(key), bool)})
             if isinstance(saved.get("style"), str) and saved["style"] in STYLES:
                 self.settings["style"] = saved["style"]
             if type(saved.get("accent_thickness")) is int and 1 <= saved["accent_thickness"] <= 10:
@@ -82,7 +88,7 @@ class Plugin:
         return self.settings.copy()
 
     async def set_setting(self, key: str, value):
-        if not ((key == "accent_thickness" and type(value) is int and 1 <= value <= 10) or (key in ("installed", "disk", "required", "download") and type(value) is bool) or (key == "style" and isinstance(value, str) and value in STYLES) or (key in ("accent_installed_mode", "accent_uninstalled_mode") and isinstance(value, str) and value in ACCENT_MODES) or (key in ("portrait_position", "landscape_position") and isinstance(value, str) and value in PLACEMENTS)):
+        if not ((key == "accent_thickness" and type(value) is int and 1 <= value <= 10) or (key in ("installed", "disk", "required", "download", "custom_sort") and type(value) is bool) or (key == "style" and isinstance(value, str) and value in STYLES) or (key in ("accent_installed_mode", "accent_uninstalled_mode") and isinstance(value, str) and value in ACCENT_MODES) or (key in ("portrait_position", "landscape_position") and isinstance(value, str) and value in PLACEMENTS)):
             raise ValueError("Invalid setting")
         async with self.lock:
             return self._save_settings({**self.settings, key: value})
@@ -141,6 +147,9 @@ class Plugin:
             root = Path.home() / ".local/share/Steam"
             return await asyncio.to_thread(installed_size, app_id, root)
 
+    async def get_library_disks(self):
+        return await asyncio.to_thread(library_disks, Path.home() / ".local/share/Steam")
+
     async def get_estimate(self, app_id: int, platform: str):
         async with self.info_lock:
             path = Path.home() / ".local/share/Steam/appcache/appinfo.vdf"
@@ -149,6 +158,10 @@ class Plugin:
     async def get_size_cache(self):
         async with self.cache_lock:
             return self.cache.entries.copy()
+
+    async def clear_size_cache(self):
+        async with self.cache_lock:
+            await asyncio.to_thread(self.cache.clear)
 
     async def put_size_cache(self, entries: dict):
         async with self.cache_lock:

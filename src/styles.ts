@@ -50,6 +50,20 @@ export function disksFor(folders: SteamFolder[]): { key: string; label: string }
 export function folderForLibrary(folders: SteamFolder[], library: string | null | undefined): SteamFolder | undefined {
   return library ? folders.find((folder) => folder.strFolderPath && normalizePath(folder.strFolderPath) === normalizePath(library)) : undefined;
 }
+export function libraryDiskLabel(folder: SteamFolder | undefined, internalLabel: string): string | undefined {
+  if (!folder) return undefined;
+  if (folder.strUserLabel) return folder.strUserLabel;
+  if (folder.strFolderPath && /^\/home\/[^/]+\/\.local\/share\/Steam\/?$/.test(normalizePath(folder.strFolderPath))) return internalLabel;
+  const drive = folder.strDriveName;
+  return drive && !drive.includes("/") && !drive.includes("\\") ? drive : undefined;
+}
+export function librarySortPath(folders: SteamFolder[], library: string | null | undefined, disks: Record<string, string> = {}): string | null {
+  const path = folderForLibrary(folders, library)?.strFolderPath || library;
+  if (!path) return null;
+  const normalized = normalizePath(path);
+  const disk = Object.entries(disks).find(([key]) => normalizePath(key) === normalized)?.[1];
+  return normalizePath(disk || path);
+}
 export function diskColor(key: string, _folders: SteamFolder[], saved: Record<string, string>): string {
   let hash = 2166136261;
   for (const char of key) hash = Math.imul(hash ^ char.codePointAt(0)!, 16777619);

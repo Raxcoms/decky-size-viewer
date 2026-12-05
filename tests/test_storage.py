@@ -3,10 +3,20 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from size_viewer.storage import installed_size, library_paths
+from size_viewer.storage import installed_size, library_disks, library_paths
 
 
 class StorageTests(unittest.TestCase):
+    def test_libraries_on_same_filesystem_share_a_disk(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "steam"
+            other = Path(temp) / "other"
+            (root / "steamapps").mkdir(parents=True)
+            other.mkdir()
+            (root / "steamapps/libraryfolders.vdf").write_text(f'"path" "{other.as_posix()}"')
+            disks = library_disks(root)
+            self.assertEqual(disks[str(root)], disks[str(other)])
+
     def test_sizes_include_caches_in_other_libraries(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp) / "steam"

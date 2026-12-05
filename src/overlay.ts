@@ -1,8 +1,10 @@
-import { hydrateMeasurement, recordMeasurementFailure } from "./measurementCache";
+import { createMeasurementVersions, hydrateMeasurement, recordMeasurementFailure } from "./measurementCache";
 import { createWorkQueue } from "./workQueue";
 import { requiredSpaceUpdate } from "./requiredSpace";
 import { createCacheWriter } from "./cacheWriter";
 import { appForImage, isLibraryArtwork } from "./steamArtwork";
+import { createArtworkCompatibilityCheck, isVisibleArtworkCandidate } from "./artworkCompatibility";
+import { shouldProbeLibraryArtwork } from "./artworkRoute";
 import { findClassModule, findSP } from "@decky/ui";
 import { routerHook } from "@decky/api";
 import { CachedValue, getEstimate, getInstalledSize, getSizeCache, InstalledSize, putSizeCache, Settings } from "./api";
@@ -16,10 +18,12 @@ const attribute = "data-size-viewer";
 const cache = new Map<number, { value: InstalledSize | null; time: number }>();
 const pending = new Set<number>();
 const sizeQueue = createWorkQueue<number>(300);
+const artworkCompatibility = createArtworkCompatibilityCheck();
 const estimates = new Map<string, { value: { download: number } | null; time: number }>();
 const estimatesPending = new Set<string>();
 const details = new Map<number, number | null>();
 const detailChecks = new Map<number, number>();
+const detailVersions = new Map<number, number>();
 const cacheWriter = createCacheWriter<CachedValue>(putSizeCache, (error) => console.error("Size Viewer could not save cached sizes", error));
 const subscriptions = new Map<number, { unregister: () => void; timer: number }>();
 let settings: Settings;
@@ -36,6 +40,54 @@ let generation = 0;
 let librarySpace: any[] | undefined;
 let refreshingSpace = false;
 let assetClasses: Record<string, string> | undefined;
+let failOverlay: ((error: unknown) => void) | undefined;
+let compatibilityTimer: ReturnType<typeof setTimeout> | undefined;
+const measurementListeners = new Set<() => void>();
+const measurementVersions = createMeasurementVersions();
+
+export function beginMeasurement(mode: "disk" | "download" | "required", id: number, platform = ""): () => boolean {
+  return measurementVersions.begin(`${mode}:${id}:${platform}`);
+}
+
+export function snapshotRequiredMeasurement(id: number): () => boolean {
+  return measurementVersions.snapshot(`required:${id}:`);
+}
+
+export function subscribeMeasurements(listener: () => void): () => void {
+  measurementListeners.add(listener);
+  return () => { measurementListeners.delete(listener); };
+}
+
+export function overlayMeasurements(app: SteamApp) {
+  const platform = app.has_native_linux_binaries ? "linux" : "windows";
+  return { installed: cache.get(app.appid)?.value, required: details.get(app.appid),
+    download: estimates.get(`${app.appid}:${platform}`)?.value };
+}
+
+function measurementsChanged(): void { measurementListeners.forEach((listener) => listener()); }
+
+export function applySortMeasurement(app: SteamApp, mode: "disk" | "download" | "required", value: CachedValue): boolean {
+  if (!active) return false;
+  let changed = false;
+  if (mode === "required" && (typeof value === "number" || value === null)) {
+    beginMeasurement("required", app.appid);
+    detailVersions.set(app.appid, (detailVersions.get(app.appid) || 0) + 1);
+    changed = details.get(app.appid) !== value;
+    details.set(app.appid, value);
+  } else if (mode === "disk" && value !== null && typeof value === "object" && "bytes" in value) {
+    changed = JSON.stringify(cache.get(app.appid)?.value) !== JSON.stringify(value);
+    cache.set(app.appid, { value, time: Date.now() });
+  } else if (mode === "download" && (value === null || typeof value === "object" && "download" in value)) {
+    const key = `${app.appid}:${app.has_native_linux_binaries ? "linux" : "windows"}`;
+    changed = JSON.stringify(estimates.get(key)?.value) !== JSON.stringify(value);
+    estimates.set(key, { value, time: Date.now() });
+  }
+  const key = mode === "disk" ? `installed:${app.appid}` : mode === "required" ? `required:${app.appid}`
+    : `${app.has_native_linux_binaries ? "download-linux" : "download"}:${app.appid}`;
+  if (changed) queueCache(key, value);
+  if (changed) { measurementsChanged(); schedule(); }
+  return true;
+}
 
 function formatSize(bytes: number): string { return formatBytes(bytes, getLocale()); }
 
@@ -60,6 +112,7 @@ function loadCachedSizes(): void {
         hydrateMeasurement(estimates, estimateKey, value);
       }
     }
+    measurementsChanged();
     schedule();
   }).catch((error) => console.error("Size Viewer could not load cached sizes", error));
 }
@@ -72,13 +125,16 @@ function requestDetails(id: number): void {
   detailChecks.set(id, Date.now());
   try {
     let unavailable = false;
+    const version = detailVersions.get(id) || 0;
     const subscription = apps.RegisterForAppDetails(id, (value: any) => {
       if (!active || current !== generation) return;
       const bytes = requiredSpaceUpdate(value?.lDiskSpaceRequiredBytes);
       if (bytes === undefined) return;
       unavailable = bytes === null;
+      if (bytes !== null) beginMeasurement("required", id);
       if (bytes !== null && details.get(id) !== bytes) {
         details.set(id, bytes);
+        measurementsChanged();
         queueCache(`required:${id}`, bytes);
         schedule();
       }
@@ -87,8 +143,10 @@ function requestDetails(id: number): void {
       const timer = window.setTimeout(() => {
         subscription.unregister();
         subscriptions.delete(id);
-        if (active && current === generation && unavailable) {
+        if (active && current === generation && unavailable && (detailVersions.get(id) || 0) === version) {
+          beginMeasurement("required", id);
           details.set(id, null);
+          measurementsChanged();
           queueCache(`required:${id}`, null);
           schedule();
         }
@@ -106,18 +164,21 @@ function requestEstimate(id: number, platform: string): void {
   const cached = estimates.get(key);
   if (estimatesPending.has(key) || (cached && Date.now() - cached.time < 300000)) return;
   estimatesPending.add(key);
+  const isCurrent = beginMeasurement("download", id, platform);
   getEstimate(id, platform).then((value) => {
-    if (!active || current !== generation) return;
+    if (!active || current !== generation || !isCurrent()) return;
     if (value) {
       estimates.set(key, { value, time: Date.now() });
+      measurementsChanged();
       queueCache(`${platform === "linux" ? "download-linux" : "download"}:${id}`, value);
     } else {
       estimates.set(key, { value: null, time: Date.now() });
+      measurementsChanged();
       queueCache(`${platform === "linux" ? "download-linux" : "download"}:${id}`, null);
     }
   }).catch((error) => {
     console.error("Size Viewer estimate failed", error);
-    if (active && current === generation) recordMeasurementFailure(estimates, key, Date.now());
+    if (active && current === generation && isCurrent()) recordMeasurementFailure(estimates, key, Date.now());
   }).finally(() => { if (current === generation) { estimatesPending.delete(key); if (active) schedule(); } });
 }
 
@@ -127,14 +188,16 @@ function requestSize(id: number): void {
   if (pending.has(id) || (entry && Date.now() - entry.time < 300000)) return;
   pending.add(id);
   sizeQueue.add(id, async () => {
+    const isCurrent = beginMeasurement("disk", id);
     try {
       const value = await getInstalledSize(id);
-      if (!active || current !== generation) return;
+      if (!active || current !== generation || !isCurrent()) return;
       cache.set(id, { value, time: Date.now() });
+      measurementsChanged();
       queueCache(`installed:${id}`, value);
     } catch (error) {
       console.error("Size Viewer storage scan failed", error);
-      if (active && current === generation) recordMeasurementFailure(cache, id, Date.now());
+      if (active && current === generation && isCurrent()) recordMeasurementFailure(cache, id, Date.now());
     } finally {
       if (current === generation) { pending.delete(id); if (active) schedule(); }
     }
@@ -170,7 +233,13 @@ function scan(): void {
     if ((!inLibrary && !inSearch) || !badge.closest("._TabContentsScroll") || (inSearch && !badge.closest("[role=gridcell]"))) badge.remove();
   }
   for (const cover of observedCovers) { if (!cover.isConnected) { resizeObserver?.unobserve(cover); observedCovers.delete(cover); } }
-  if (!inLibrary && !inSearch) { sizeQueue.clear(); return; }
+  if (!inLibrary && !inSearch) {
+    artworkCompatibility.reset();
+    if (compatibilityTimer !== undefined) clearTimeout(compatibilityTimer);
+    compatibilityTimer = undefined;
+    sizeQueue.clear();
+    return;
+  }
   const libraryApps = inSearch ? (window as any).collectionStore?.GetCollection?.("type-games")?.allApps : undefined;
   const libraryIds = Array.isArray(libraryApps) ? new Set(libraryApps.map((app: SteamApp) => app.appid)) : new Set<number>();
   assetClasses ||= findClassModule((module) => Boolean(module?.Container && module?.PortraitImage && module?.ShowDemoBanner && module?.DemoBanner)) as Record<string, string> | undefined;
@@ -182,6 +251,8 @@ function scan(): void {
   const viewports = new Map<Element, DOMRect>();
   const covers: { root: HTMLElement; app: SteamApp | undefined; visible: boolean; width: number; eligible: boolean }[] = [];
   // Read cover geometry before changing any badges to avoid repeated layout work.
+  const probeArtwork = shouldProbeLibraryArtwork(window.location.pathname, inLibrary);
+  const artworkCandidates = probeArtwork ? Array.from(doc.querySelectorAll("._TabContentsScroll img, [role=grid] img")).filter(isVisibleArtworkCandidate) : [];
   for (const image of Array.from(doc.querySelectorAll("._TabContentsScroll img"))) {
     const root = image.parentElement;
     if (!root || !isLibraryArtwork(image, assetClasses?.Container)) continue;
@@ -193,6 +264,15 @@ function scan(): void {
     const visible = bounds.width > 0 && bounds.height > 0 && !!viewport && bounds.bottom > viewport.top && bounds.top < viewport.bottom && bounds.right > viewport.left && bounds.left < viewport.right;
     const app = appForImage(image);
     covers.push({ root, app, visible, width: root.clientWidth, eligible: !inSearch || (!!image.closest("[role=gridcell]") && !!app && libraryIds.has(app.appid)) });
+  }
+  const recognized = covers.some((cover) => cover.visible && cover.app);
+  if (!artworkCompatibility.observe(artworkCandidates.length, recognized ? 1 : 0, Date.now()))
+    throw new Error("Steam library artwork could not be identified");
+  if (probeArtwork && artworkCandidates.length && !recognized) {
+    if (compatibilityTimer === undefined) compatibilityTimer = setTimeout(() => { compatibilityTimer = undefined; schedule(); }, 1000);
+  } else if (compatibilityTimer !== undefined) {
+    clearTimeout(compatibilityTimer);
+    compatibilityTimer = undefined;
   }
   const visibleInstalled = new Set(covers.filter(({ app, visible, eligible }) => visible && eligible && app && isInstalledLocally(app)).map(({ app }) => app!.appid));
   sizeQueue.retain(visibleInstalled);
@@ -291,7 +371,10 @@ function scan(): void {
 
 function schedule(): void {
   if (timer !== undefined || !active) return;
-  timer = window.setTimeout(() => { timer = undefined; scan(); }, 250);
+  timer = window.setTimeout(() => {
+    timer = undefined;
+    try { scan(); } catch (error) { failOverlay?.(error); }
+  }, 250);
 }
 
 function refreshLibrarySpace(): void {
@@ -299,68 +382,45 @@ function refreshLibrarySpace(): void {
   const api = (window as any).SteamClient?.InstallFolder;
   if (refreshingSpace || !api?.GetInstallFolders) return;
   refreshingSpace = true;
-  void Promise.resolve(api.GetInstallFolders()).then((folders) => {
+  void Promise.resolve().then(() => api.GetInstallFolders()).then((folders) => {
     if (active && current === generation && Array.isArray(folders)) { librarySpace = folders; schedule(); }
   }).catch((error) => console.error("Size Viewer could not refresh library space", error))
     .finally(() => { if (current === generation) refreshingSpace = false; });
 }
 
 export function updateSettings(value: Settings): void { settings = value; schedule(); }
-export function startOverlay(initial: Settings): () => void {
+export function startOverlay(initial: Settings, onFailure: (error: unknown) => void): () => void {
   settings = initial;
   generation++;
   active = true;
-  cacheWriter.start();
-  const unsubscribeLocale = subscribeLocale(schedule);
-  const libraryPatch = routerHook.addPatch("/library", (props) => {
-    schedule();
-    return props;
-  });
-  const searchPatch = routerHook.addPatch("/search", (props) => {
-    schedule();
-    return props;
-  });
-  loadCachedSizes();
-  refreshLibrarySpace();
-  schedule();
-  let lastRefresh = Date.now();
-  poll = window.setInterval(() => {
-    if (Date.now() - lastRefresh >= 30000) { lastRefresh = Date.now(); refreshLibrarySpace(); schedule(); }
-    const path = window.location.pathname;
-    if (path !== lastPath || !documentSeen) {
-      lastPath = path;
-      sizeQueue.clear();
-      if (burst !== undefined) window.clearInterval(burst);
-      let attempts = 0;
-      schedule();
-      burst = window.setInterval(() => {
-        schedule();
-        if (++attempts >= 10 && burst !== undefined) { window.clearInterval(burst); burst = undefined; }
-      }, 500);
-    }
-  }, 500);
-  return () => {
+  let unsubscribeLocale = () => {};
+  let libraryPatch: ReturnType<typeof routerHook.addPatch> | undefined;
+  let searchPatch: ReturnType<typeof routerHook.addPatch> | undefined;
+  const cleanup = (operation: () => void) => { try { operation(); } catch (error) { console.error(error); } };
+  const stop = () => {
+    if (!active) return;
     active = false;
     generation++;
-    sizeQueue.clear();
+    cleanup(() => sizeQueue.clear());
     pending.clear();
     estimatesPending.clear();
     refreshingSpace = false;
     librarySpace = undefined;
-    unsubscribeLocale();
-    routerHook.removePatch("/library", libraryPatch);
-    routerHook.removePatch("/search", searchPatch);
-    cacheWriter.stop();
-    observer?.disconnect();
-    documentSeen?.removeEventListener("scroll", schedule, true);
-    resizeObserver?.disconnect();
+    cleanup(unsubscribeLocale);
+    if (libraryPatch) cleanup(() => routerHook.removePatch("/library", libraryPatch!));
+    if (searchPatch) cleanup(() => routerHook.removePatch("/search", searchPatch!));
+    cleanup(() => cacheWriter.stop());
+    cleanup(() => observer?.disconnect());
+    cleanup(() => documentSeen?.removeEventListener("scroll", schedule, true));
+    cleanup(() => resizeObserver?.disconnect());
     resizeObserver = undefined;
     observedCovers.clear();
-    documentSeen?.querySelectorAll(`[${attribute}]`).forEach((badge) => badge.remove());
-    subscriptions.forEach((subscription) => { window.clearTimeout(subscription.timer); subscription.unregister(); });
+    cleanup(() => { documentSeen?.querySelectorAll(`[${attribute}]`).forEach((badge) => badge.remove()); });
+    subscriptions.forEach((subscription) => { window.clearTimeout(subscription.timer); cleanup(subscription.unregister); });
     subscriptions.clear();
     details.clear();
     detailChecks.clear();
+    detailVersions.clear();
     cache.clear();
     estimates.clear();
     observer = undefined;
@@ -368,8 +428,43 @@ export function startOverlay(initial: Settings): () => void {
     if (timer !== undefined) window.clearTimeout(timer);
     timer = undefined;
     if (poll !== undefined) window.clearInterval(poll);
+    poll = undefined;
     if (burst !== undefined) window.clearInterval(burst);
     burst = undefined;
     lastPath = "";
+    artworkCompatibility.reset();
+    if (compatibilityTimer !== undefined) clearTimeout(compatibilityTimer);
+    compatibilityTimer = undefined;
+    failOverlay = undefined;
   };
+  failOverlay = (error) => { try { stop(); } finally { onFailure(error); } };
+  try {
+    cacheWriter.start();
+    unsubscribeLocale = subscribeLocale(schedule);
+    libraryPatch = routerHook.addPatch("/library", (props) => { schedule(); return props; });
+    searchPatch = routerHook.addPatch("/search", (props) => { schedule(); return props; });
+    loadCachedSizes();
+    refreshLibrarySpace();
+    schedule();
+    let lastRefresh = Date.now();
+    poll = window.setInterval(() => {
+      try {
+        if (Date.now() - lastRefresh >= 30000) { lastRefresh = Date.now(); refreshLibrarySpace(); schedule(); }
+        const path = window.location.pathname;
+        if (path !== lastPath || !documentSeen) {
+          if (path !== lastPath) artworkCompatibility.reset();
+          lastPath = path;
+          sizeQueue.clear();
+          if (burst !== undefined) window.clearInterval(burst);
+          let attempts = 0;
+          schedule();
+          burst = window.setInterval(() => {
+            schedule();
+            if (++attempts >= 10 && burst !== undefined) { window.clearInterval(burst); burst = undefined; }
+          }, 500);
+        }
+      } catch (error) { failOverlay?.(error); }
+    }, 500);
+  } catch (error) { failOverlay(error); }
+  return stop;
 }

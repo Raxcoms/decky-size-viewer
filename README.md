@@ -20,9 +20,22 @@ Choose the information to show separately for installed and uninstalled titles:
 
 A locally installed title uses its installed information. A game installed on another computer can still show its local download and space estimates. The plugin saves the last known values for quick display and refreshes visible titles in the background.
 
-Download estimates use the public branch, English language depots, and native Linux depots when available; otherwise they use Windows depots. Optional DLC, shared depots, language choices, compatibility-tool overrides, and stale or missing Steam metadata can make the actual download different. Some estimates may be unavailable.
+To regenerate saved measurements, select **Clear cached data** at the bottom of the Size Viewer panel and confirm. The plugin then reloads information in the background.
+
+Download estimates use the public branch, English language depots, and native Linux depots when available; otherwise they use Windows depots. Optional DLC, shared depots, language choices, compatibility-tool overrides, and stale or missing Steam metadata can make the actual download different. Estimates are unavailable when Steam's depot metadata is inconsistent.
 
 For non-Steam shortcuts, Steam does not reliably identify the game directory. When compatibility or shader data is available, the plugin shows that known portion as **At least**; it cannot determine the full size or disk in every case.
+
+## Sort your library
+
+Enable **Custom sort options** in the Size Viewer panel, then open Steam's library sort menu and choose one of the Size Viewer options:
+
+- **Download size** or **Required space** orders uninstalled games from largest to smallest, grouped by size.
+- **Disk and installed size** groups locally installed games by disk and orders each group by size.
+
+Size Viewer displays cached values first and refreshes information in the background while a custom sort is selected. Games without enough information appear in an unknown section. Download estimates and non-Steam shortcuts have the limitations described above. Choose a regular Steam sort to return to its normal ordering. Turn off **Custom sort options** to remove the Size Viewer options and use Steam's normal sorting.
+
+If a Steam update prevents the custom sorts from working, Size Viewer disables them and shows a notification. You can try enabling them again after updating the plugin.
 
 ## Customize the overlay
 
