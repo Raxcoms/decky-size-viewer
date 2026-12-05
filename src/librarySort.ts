@@ -25,15 +25,18 @@ export interface GameSection {
   games: SortableGame[];
 }
 
-export function uniqueSectionLabels(sections: readonly { key: string; label: string }[]): string[] {
+export function createSectionLabels() {
+  const assigned = new Map<string, string>();
   const used = new Set<string>();
-  return sections.map(({ key, label }) => {
-    const base = label;
-    let unique = base;
+  return (sections: readonly { key: string; label: string }[]): string[] => sections.map(({ key, label }) => {
+    const existing = assigned.get(key);
+    if (existing) return existing;
+    let result = label;
     let suffix = 2;
-    while (used.has(unique)) unique = `${base} (${suffix++})`;
-    used.add(unique);
-    return unique;
+    while (used.has(result)) result = `${label} (${suffix++})`;
+    assigned.set(key, result);
+    used.add(result);
+    return result;
   });
 }
 

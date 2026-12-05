@@ -1,7 +1,7 @@
 import { afterPatch, type Patch } from "@decky/ui";
 import { routerHook } from "@decky/api";
 import * as React from "react";
-import { customSectionProps, groupGames, LibrarySort, uniqueSectionLabels } from "./librarySort";
+import { createSectionLabels, customSectionProps, groupGames, LibrarySort } from "./librarySort";
 import { createSortData, LibraryApp } from "./sortData";
 import { folderForLibrary, librarySortPath } from "./styles";
 import { getLocale, t } from "./i18n";
@@ -129,7 +129,8 @@ export function startLibrarySorting(onFailure: (error: unknown) => void): () => 
       const path = key.slice(5);
       const folders = (window as any).installFolderStore?.AllInstallFolders || [];
       const folder = folderForLibrary(folders, path);
-      return folder?.strUserLabel || folder?.strDriveName || path;
+      const label = folder?.strUserLabel || folder?.strDriveName;
+      return label && !label.includes("/") && !label.includes("\\") ? label : t("sortDiskLabel");
     }
     if (key === "unknown") return t(current === "disk" ? "sortUnknownDisk" : "sortUnknown");
     if (key.startsWith("size:")) return t("sortUpToSize", { size: new Intl.NumberFormat(getLocale()).format(Number(key.slice(5))) });
@@ -148,6 +149,7 @@ export function startLibrarySorting(onFailure: (error: unknown) => void): () => 
       const appKey = guard.run(() => apps.map((app) => `${app.appid}:${app.local_per_client_data?.installed === true}:${app.has_native_linux_binaries === true}`).join(","), () => "");
       React.useEffect(() => guard.run(() => data.start(apps, current), () => () => {}), [appKey, current]);
       const refs = React.useRef(new Map<string, { section: React.RefObject<any>; items: React.RefObject<any> }>());
+      const labelsFor = React.useRef(createSectionLabels());
       const tree = original(props);
       if (!current) return tree;
       return guard.run(() => {
@@ -164,7 +166,7 @@ export function startLibrarySorting(onFailure: (error: unknown) => void): () => 
             return { ...game, library: librarySortPath(folders, game.library, disks) };
           }), current);
           const template = sections[0];
-          const labels = uniqueSectionLabels(groups.map((group) => ({ key: group.key, label: sectionLabel(group.key, current) })));
+          const labels = labelsFor.current(groups.map((group) => ({ key: `${current}:${group.key}`, label: sectionLabel(group.key, current) })));
           const childSections = groups.map((group, index) => {
             let ref = refs.current.get(group.key);
             if (!ref) { ref = { section: React.createRef(), items: React.createRef() }; refs.current.set(group.key, ref); }
