@@ -37,8 +37,11 @@ class AppInfo:
                 if not isinstance(manifest, dict):
                     continue
                 compressed = int(manifest.get("download", 0))
+                size = int(manifest.get("size", 0))
                 if compressed <= 0:
                     continue
+                if size <= 0 or compressed > size:
+                    return None
                 download += compressed
                 count += 1
             return {"download": download} if count else None

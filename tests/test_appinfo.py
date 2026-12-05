@@ -37,6 +37,15 @@ class AppInfoTests(unittest.TestCase):
             path = Path(temp) / "appinfo.vdf"
             cache = AppInfo()
             self.assertIsNone(cache.get(path, 42, "linux"))
+
+    def test_rejects_manifest_download_larger_than_install_size(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "appinfo.vdf"
+            cache_file(path)
+            cache = AppInfo()
+            self.assertEqual(cache.get(path, 42, "windows"), {"download": 500})
+            cache._apps[42]["depots"]["100"]["manifests"]["public"]["download"] = "50000"
+            self.assertIsNone(cache.get(path, 42, "windows"))
             path.write_bytes(b"broken")
             self.assertIsNone(cache.get(path, 42, "linux"))
 

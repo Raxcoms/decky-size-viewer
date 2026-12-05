@@ -32,6 +32,12 @@ class Plugin:
 
     async def _main(self):
         await asyncio.to_thread(self.cache.load)
+        migration = Path(decky.DECKY_PLUGIN_RUNTIME_DIR) / "download-cache-v2"
+        if not migration.exists():
+            stale = {key: None for key in self.cache.entries if key.startswith(("download:", "download-linux:"))}
+            await asyncio.to_thread(self.cache.update, stale)
+            migration.parent.mkdir(parents=True, exist_ok=True)
+            migration.touch()
         path = Path(decky.DECKY_PLUGIN_SETTINGS_DIR) / "settings.json"
         try:
             saved = json.loads(path.read_text(encoding="utf-8"))
@@ -152,6 +158,10 @@ class Plugin:
     async def get_size_cache(self):
         async with self.cache_lock:
             return self.cache.entries.copy()
+
+    async def clear_size_cache(self):
+        async with self.cache_lock:
+            await asyncio.to_thread(self.cache.clear)
 
     async def put_size_cache(self, entries: dict):
         async with self.cache_lock:
