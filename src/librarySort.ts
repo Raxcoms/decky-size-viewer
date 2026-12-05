@@ -28,7 +28,7 @@ export interface GameSection {
 export function uniqueSectionLabels(sections: readonly { key: string; label: string }[]): string[] {
   const used = new Set<string>();
   return sections.map(({ key, label }) => {
-    const base = key.startsWith("disk:") ? `${label} (${key.slice(5)})` : label;
+    const base = label;
     let unique = base;
     let suffix = 2;
     while (used.has(unique)) unique = `${base} (${suffix++})`;

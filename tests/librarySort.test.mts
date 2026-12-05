@@ -36,8 +36,8 @@ test("distinguishes libraries with the same display name", () => {
     { key: "disk:/c", label: "Games (/a)" },
   ]);
   assert.equal(new Set(labels).size, 3);
-  assert.match(labels[0], /\/a/);
-  assert.match(labels[1], /\/b/);
+  assert.equal(labels[0], "Games");
+  assert.equal(labels[1], "Games (2)");
   assert.equal(uniqueSectionLabels([first])[0], labels[0]);
 });
 
