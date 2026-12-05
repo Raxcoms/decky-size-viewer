@@ -4,7 +4,8 @@ import { createSettingsSync } from "./settingsSync";
 import { definePlugin, toaster } from "@decky/api";
 import { ButtonItem, ConfirmModal, DropdownItem, Focusable, PanelSection, PanelSectionRow, SliderField, ToggleField, showModal, staticClasses } from "@decky/ui";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { defaults, getSettings, resetStyleColors, Settings, setSetting, setStyleColor, setAccentColor, setAdvancedColors } from "./api";
+import { clearSizeCache, defaults, getSettings, resetStyleColors, Settings, setSetting, setStyleColor, setAccentColor, setAdvancedColors } from "./api";
+import { discardCacheWrites } from "./cacheWriter";
 import { startOverlay, updateSettings } from "./overlay";
 import { startLibrarySorting } from "./libraryHook";
 import { getLocale, startLocale, subscribeLocale, t } from "./i18n";
@@ -22,9 +23,9 @@ function ColorPickerModal({ render, restore, closeModal }: {
   return <>{render(() => closeModal?.(), restore)}</>;
 }
 
-function ResetConfirmation({ closeModal, onDismiss, onConfirm }: { closeModal: () => void; onDismiss: () => void; onConfirm: () => void }) {
+function ResetConfirmation({ closeModal, onDismiss, onConfirm, title = t("resetStyle"), description = t("resetStyleConfirm") }: { closeModal: () => void; onDismiss: () => void; onConfirm: () => void; title?: string; description?: string }) {
   useLayoutEffect(() => () => onDismiss(), []);
-  return <ConfirmModal strTitle={t("resetStyle")} strDescription={t("resetStyleConfirm")}
+  return <ConfirmModal strTitle={title} strDescription={description}
     onCancel={closeModal} onOK={() => { onConfirm(); closeModal(); }} />;
 }
 
@@ -74,6 +75,29 @@ const settingsSync = createSettingsSync<Settings>(window);
 const settingsSource = Symbol("size-viewer-settings");
 let pluginActive = false;
 let stopSorting: (() => void) | undefined;
+let stopOverlay: (() => void) | undefined;
+let clearingCache = false;
+
+async function resetCache() {
+  if (clearingCache) return;
+  clearingCache = true;
+  const stop = stopSorting;
+  stopSorting = undefined;
+  stop?.();
+  stopOverlay?.();
+  stopOverlay = undefined;
+  try {
+    await discardCacheWrites();
+    await clearSizeCache();
+  } catch (error) { notifyFailure(t("cacheClearFailure"), error); }
+  finally {
+    clearingCache = false;
+    if (pluginActive) {
+      stopOverlay = startOverlay(panelSettings, (error) => notifyFailure(t("overlayFailure"), error));
+      applyPluginSettings(panelSettings);
+    }
+  }
+}
 
 function notifyFailure(message: string, error: unknown): void {
   console.error("Size Viewer", error);
@@ -92,7 +116,7 @@ function sortingFailed(error: unknown): void {
 function applyPluginSettings(next: Settings, broadcast = true): void {
   panelSettings = next;
   updateSettings(next);
-  if (pluginActive && next.custom_sort && !stopSorting) {
+  if (pluginActive && !clearingCache && next.custom_sort && !stopSorting) {
     try { stopSorting = startLibrarySorting(sortingFailed); }
     catch (error) { queueMicrotask(() => sortingFailed(error)); }
   } else if ((!pluginActive || !next.custom_sort) && stopSorting) {
@@ -247,6 +271,12 @@ function Content() {
         onConfirm={() => void queueSettings(() => resetStyleColors(style), apply).catch(console.error)} />, event, scope);
     }}>{t("resetStyle")}</ColorButton></PanelSectionRow>}
   </PanelSection>
+  <PanelSection title={t("cacheSection")}>
+    <PanelSectionRow><ColorButton id="reset:cache" onClick={(event, scope) => {
+      openColorPicker((close, restore) => <ResetConfirmation closeModal={close} onDismiss={restore}
+        title={t("clearCache")} description={t("clearCacheConfirm")} onConfirm={() => void resetCache()} />, event, scope);
+    }}>{t("clearCache")}</ColorButton></PanelSectionRow>
+  </PanelSection>
   </Navigation>;
 }
 
@@ -256,7 +286,7 @@ export default definePlugin(() => {
   const unsubscribeSettings = settingsSync.subscribe((value, source) => {
     if (pluginActive && source !== settingsSource) applyPluginSettings(value, false);
   });
-  const stop = startOverlay(defaults, (error) => notifyFailure(t("overlayFailure"), error));
+  stopOverlay = startOverlay(defaults, (error) => notifyFailure(t("overlayFailure"), error));
   void queueSettings(getSettings, applyPluginSettings).catch((error) => notifyFailure(t("settingsLoadFailure"), error));
-  return { name: "Size Viewer", titleView: <div className={staticClasses.Title}>Size Viewer</div>, content: <Content />, icon: <svg width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="1" fill="none" stroke="currentColor" strokeWidth="2" /><rect x="7" y="7" width="10" height="10" fill="currentColor" /></svg>, onDismount: () => { pluginActive = false; unsubscribeSettings(); if (stopSorting) { stopSorting(); stopSorting = undefined; } stop(); stopLocale(); } };
+  return { name: "Size Viewer", titleView: <div className={staticClasses.Title}>Size Viewer</div>, content: <Content />, icon: <svg width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="1" fill="none" stroke="currentColor" strokeWidth="2" /><rect x="7" y="7" width="10" height="10" fill="currentColor" /></svg>, onDismount: () => { pluginActive = false; unsubscribeSettings(); if (stopSorting) { stopSorting(); stopSorting = undefined; } stopOverlay?.(); stopOverlay = undefined; stopLocale(); } };
 });

@@ -56,3 +56,7 @@ class SizeCache:
         temp.write_text(json.dumps(updated, separators=(",", ":")), encoding="utf-8")
         os.replace(temp, self.path)
         self.entries = updated
+
+    def clear(self):
+        self.path.unlink(missing_ok=True)
+        self.entries = {}

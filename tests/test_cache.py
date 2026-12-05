@@ -8,6 +8,14 @@ from size_viewer.cache import SizeCache
 
 
 class SizeCacheTests(unittest.TestCase):
+    def test_clear_removes_persisted_and_in_memory_values(self):
+        with tempfile.TemporaryDirectory() as temp:
+            cache = SizeCache(Path(temp) / "sizes.json")
+            cache.update({"required:42": 123})
+            cache.clear()
+            self.assertEqual(cache.entries, {})
+            self.assertFalse(cache.path.exists())
+
     def test_persists_valid_entries_and_ignores_invalid_updates(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "sizes.json"

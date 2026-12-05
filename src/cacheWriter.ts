@@ -1,8 +1,23 @@
+const pendingWriters = new Set<() => Promise<void>>();
+
+export async function discardCacheWrites(): Promise<void> {
+  await Promise.all([...pendingWriters].map((discard) => discard()));
+}
+
 export function createCacheWriter<T>(save: (batch: Record<string, T>) => Promise<void>, report: (error: unknown) => void, delay = 500) {
   let values: Record<string, T> = {};
   let writing = false;
   let active = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let current: Promise<void> | undefined;
+  const discard = async () => {
+    if (timer !== undefined) clearTimeout(timer);
+    timer = undefined;
+    values = {};
+    await current;
+    values = {};
+    pendingWriters.delete(discard);
+  };
 
   const schedule = (delay: number) => {
     if (timer === undefined) timer = setTimeout(() => { timer = undefined; flush(); }, delay);
@@ -13,7 +28,7 @@ export function createCacheWriter<T>(save: (batch: Record<string, T>) => Promise
     const batch = values;
     values = {};
     writing = true;
-    void save(batch).then(() => {
+    current = save(batch).then(() => {
       writing = false;
       if (Object.keys(values).length) flush();
     }, (error) => {
@@ -24,7 +39,7 @@ export function createCacheWriter<T>(save: (batch: Record<string, T>) => Promise
     });
   };
   return {
-    start() { active = true; if (Object.keys(values).length) flush(); },
+    start() { active = true; pendingWriters.add(discard); if (Object.keys(values).length) flush(); },
     stop() { active = false; flush(); },
     put(key: string, value: T) { values[key] = value; if (!writing) schedule(delay); },
     flush,

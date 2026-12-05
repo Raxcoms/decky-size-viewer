@@ -35,6 +35,7 @@ export const getEstimate = callable<[number, string], { download: number } | nul
 
 export type CachedValue = InstalledSize | { download: number } | number | null;
 export const getSizeCache = callable<[], Record<string, CachedValue>>("get_size_cache");
+export const clearSizeCache = callable<[], void>("clear_size_cache");
 export const putSizeCache = callable<[Record<string, CachedValue>], void>("put_size_cache");
 
 export const setStyleColor = callable<[OverlayStyle, ColorRole, string], Settings>("set_style_color");
