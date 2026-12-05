@@ -137,6 +137,16 @@ export function createSortData(onChange: () => void, onFailure: (error: unknown)
               if (invalidate) { unavailableRequired.add(app.appid); invalidatedRequired.add(app.appid); }
             }
           }
+          if (mode === "download" && value === null && active && token === generation && isCurrent() && game(app).required === undefined) {
+            const currentRequired = snapshotRequiredMeasurement(app.appid);
+            const fallback = await required(app);
+            if (active && token === generation && currentRequired() && fallback !== undefined) {
+              const shared = applySortMeasurement(app, "required", fallback);
+              record(keyFor(app, "required"), fallback, !shared);
+              if (fallback === null) { unavailableRequired.add(app.appid); invalidatedRequired.add(app.appid); }
+              else { unavailableRequired.delete(app.appid); invalidatedRequired.delete(app.appid); }
+            }
+          }
         } catch (error) {
           if (active && token === generation) freshness.mark(key, Date.now());
           console.error("Size Viewer could not refresh sort data", error);

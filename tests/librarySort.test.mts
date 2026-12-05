@@ -22,6 +22,18 @@ test("groups download and required space independently, placing unknown values l
   ]);
 });
 
+test("download sort falls back to required space only when download is unknown", () => {
+  const input: SortableGame[] = [
+    { appid: 1, name: "Fallback", installed: false, required: 15 * gib },
+    { appid: 2, name: "Known", installed: false, download: 12 * gib, required: 30 * gib },
+    { appid: 3, name: "Unknown", installed: false },
+  ];
+  const sections = groupGames(input, "download");
+  assert.deepEqual(sections.map((section) => [section.key, section.games.map((game) => game.appid)]), [
+    ["size:20", [1, 2]], ["unknown", [3]],
+  ]);
+});
+
 test("groups installed titles by library and sorts each by measured size", () => {
   assert.deepEqual(groupGames(games, "disk").map((s) => [s.key, s.games.map((g) => g.appid)]), [
     ["disk:/disk/a", [4]], ["disk:/disk/b", [5, 3]], ["unknown", [6]], ["uninstalled", [1, 2, 7]],

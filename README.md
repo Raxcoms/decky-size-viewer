@@ -35,6 +35,8 @@ Enable **Custom sort options** in the Size Viewer panel, then open Steam's libra
 
 Size Viewer displays cached values first and refreshes information in the background while a custom sort is selected. Games without enough information appear in an unknown section. Download estimates and non-Steam shortcuts have the limitations described above. Choose a regular Steam sort to return to its normal ordering. Turn off **Custom sort options** to remove the Size Viewer options and use Steam's normal sorting.
 
+When a download estimate is unavailable, download sorting uses the required install space as a fallback. This is an approximation and can be larger than the actual download.
+
 If a Steam update prevents the custom sorts from working, Size Viewer disables them and shows a notification. You can try enabling them again after updating the plugin.
 
 ## Customize the overlay

@@ -45,9 +45,13 @@ function compareName(a: SortableGame, b: SortableGame): number {
   return a.name.localeCompare(b.name) || a.appid - b.appid;
 }
 
+function sortSize(game: SortableGame, field: "download" | "required" | "installedBytes"): number | undefined {
+  return field === "download" ? game.download ?? game.required : game[field];
+}
+
 function compareSize(a: SortableGame, b: SortableGame, field: "download" | "required" | "installedBytes"): number {
-  const first = a[field];
-  const second = b[field];
+  const first = sortSize(a, field);
+  const second = sortSize(b, field);
   if (first === undefined) return second === undefined ? compareName(a, b) : 1;
   if (second === undefined) return -1;
   return second - first || compareName(a, b);
@@ -66,7 +70,7 @@ export function groupGames(games: readonly SortableGame[], sort: LibrarySort): G
     if (sort === "disk") {
       key = !game.installed ? "uninstalled" : game.library ? `disk:${game.library}` : "unknown";
     } else {
-      const bytes = game[sort];
+      const bytes = sortSize(game, sort);
       key = game.installed ? "installed" : bytes === undefined || !Number.isFinite(bytes) || bytes < 0 ? "unknown" : sizeGroup(bytes);
     }
     const group = groups.get(key) || [];
