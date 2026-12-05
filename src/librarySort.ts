@@ -26,15 +26,16 @@ export interface GameSection {
 }
 
 export function createSectionLabels() {
-  const assigned = new Map<string, string>();
+  const assigned = new Map<string, { label: string; provisional: boolean }>();
   const used = new Set<string>();
-  return (sections: readonly { key: string; label: string }[]): string[] => sections.map(({ key, label }) => {
+  return (sections: readonly { key: string; label: string; provisional?: boolean }[]): string[] => sections.map(({ key, label, provisional = false }) => {
     const existing = assigned.get(key);
-    if (existing) return existing;
+    if (existing && (!existing.provisional || provisional)) return existing.label;
+    if (existing) used.delete(existing.label);
     let result = label;
     let suffix = 2;
     while (used.has(result)) result = `${label} (${suffix++})`;
-    assigned.set(key, result);
+    assigned.set(key, { label: result, provisional });
     used.add(result);
     return result;
   });

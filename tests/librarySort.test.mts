@@ -44,6 +44,12 @@ test("distinguishes libraries with the same display name", () => {
   assert.equal(labelsFor([first, second])[0], labels[0]);
 });
 
+test("replaces a temporary disk heading when Steam loads its label", () => {
+  const labels = createSectionLabels();
+  assert.deepEqual(labels([{ key: "disk:a", label: "Disk", provisional: true }]), ["Disk"]);
+  assert.deepEqual(labels([{ key: "disk:a", label: "Internal storage" }]), ["Internal storage"]);
+});
+
 test("live overlay measurements take precedence over the cached sort snapshot", () => {
   const cached = 2 * gib;
   assert.equal(preferLive(6 * gib, cached), 6 * gib);

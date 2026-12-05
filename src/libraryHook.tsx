@@ -3,7 +3,7 @@ import { routerHook } from "@decky/api";
 import * as React from "react";
 import { createSectionLabels, customSectionProps, groupGames, LibrarySort } from "./librarySort";
 import { createSortData, LibraryApp } from "./sortData";
-import { folderForLibrary, librarySortPath } from "./styles";
+import { folderForLibrary, libraryDiskLabel, librarySortPath } from "./styles";
 import { getLocale, t } from "./i18n";
 import { createFeatureGuard } from "./featureGuard";
 import { nativeSortValue, restoredCustomSort } from "./sortSelection";
@@ -129,8 +129,7 @@ export function startLibrarySorting(onFailure: (error: unknown) => void): () => 
       const path = key.slice(5);
       const folders = (window as any).installFolderStore?.AllInstallFolders || [];
       const folder = folderForLibrary(folders, path);
-      const label = folder?.strUserLabel || folder?.strDriveName;
-      return label && !label.includes("/") && !label.includes("\\") ? label : t("sortDiskLabel");
+      return libraryDiskLabel(folder, t("sortInternalDisk")) || t("sortDiskLabel");
     }
     if (key === "unknown") return t(current === "disk" ? "sortUnknownDisk" : "sortUnknown");
     if (key.startsWith("size:")) return t("sortUpToSize", { size: new Intl.NumberFormat(getLocale()).format(Number(key.slice(5))) });
@@ -169,7 +168,8 @@ export function startLibrarySorting(onFailure: (error: unknown) => void): () => 
           const labelScope = `${current}:${getLocale()}`;
           let labeler = labelsFor.current.get(labelScope);
           if (!labeler) { labeler = createSectionLabels(); labelsFor.current.set(labelScope, labeler); }
-          const labels = labeler(groups.map((group) => ({ key: group.key, label: sectionLabel(group.key, current) })));
+          const labels = labeler(groups.map((group) => ({ key: group.key, label: sectionLabel(group.key, current),
+            provisional: group.key.startsWith("disk:") && !folderForLibrary(folders, group.key.slice(5)) })));
           const childSections = groups.map((group, index) => {
             let ref = refs.current.get(group.key);
             if (!ref) { ref = { section: React.createRef(), items: React.createRef() }; refs.current.set(group.key, ref); }
