@@ -31,6 +31,7 @@ export function createCacheWriter<T>(save: (batch: Record<string, T>) => Promise
     current = save(batch).then(() => {
       writing = false;
       if (Object.keys(values).length) flush();
+      else if (!active) pendingWriters.delete(discard);
     }, (error) => {
       writing = false;
       values = { ...batch, ...values };
@@ -40,7 +41,7 @@ export function createCacheWriter<T>(save: (batch: Record<string, T>) => Promise
   };
   return {
     start() { active = true; pendingWriters.add(discard); if (Object.keys(values).length) flush(); },
-    stop() { active = false; flush(); },
+    stop() { active = false; flush(); if (!writing && !Object.keys(values).length) pendingWriters.delete(discard); },
     put(key: string, value: T) { values[key] = value; if (!writing) schedule(delay); },
     flush,
   };
