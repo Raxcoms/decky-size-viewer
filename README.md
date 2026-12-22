@@ -22,7 +22,7 @@ A locally installed title uses its installed information. A game installed on an
 
 To regenerate saved measurements, select **Clear cached data** at the bottom of the Size Viewer panel and confirm. The plugin then reloads information in the background.
 
-Download estimates use the public branch, English language depots, and native Linux depots when available; otherwise they use Windows depots. Optional DLC, shared depots, language choices, compatibility-tool overrides, and stale or missing Steam metadata can make the actual download different. Estimates are unavailable when Steam's depot metadata is inconsistent.
+Download estimates use the public branch, English language depots, and the game files and DLC your licenses include. When Steam reports the required space, the plugin uses it to match the Windows, Linux, or Android version that Steam would install and to adjust the estimate. Language choices, optional content, and stale metadata can still make the actual download different. Some games, mostly older ones, have no download size in Steam's metadata, so no estimate is shown.
 
 For non-Steam shortcuts, Steam does not reliably identify the game directory. When compatibility or shader data is available, the plugin shows that known portion as **At least**; it cannot determine the full size or disk in every case.
 

@@ -91,6 +91,18 @@ export function createSortData(onChange: () => void, onFailure: (error: unknown)
       }
     } catch (error) { onFailure(error); finish(null); }
   });
+  const refreshRequired = async (app: LibraryApp, token: number): Promise<number | null> => {
+    const known = game(app).required;
+    if (known !== undefined) return known;
+    const isCurrent = snapshotRequiredMeasurement(app.appid);
+    const value = await required(app);
+    if (!active || token !== generation || !isCurrent() || value === undefined) return game(app).required ?? null;
+    const shared = applySortMeasurement(app, "required", value);
+    record(keyFor(app, "required"), value, !shared);
+    if (value === null) { unavailableRequired.add(app.appid); invalidatedRequired.add(app.appid); }
+    else { unavailableRequired.delete(app.appid); invalidatedRequired.delete(app.appid); }
+    return value;
+  };
   const start = (apps: readonly LibraryApp[], mode: LibrarySort | undefined) => {
     if (!mode || !active) { owner++; clear(); return () => {}; }
     const candidates = apps.filter((app) => mode === "disk" ? isInstalledLocally(app) : !isInstalledLocally(app) && app.appid < 0x80000000);
@@ -119,10 +131,12 @@ export function createSortData(onChange: () => void, onFailure: (error: unknown)
         timer = undefined;
         const app = candidates[index++];
         const key = keyFor(app, mode);
+        const requiredSize = mode === "download" ? await refreshRequired(app, token) : null;
+        if (!active || token !== generation) return;
         const isCurrent = mode === "required" ? snapshotRequiredMeasurement(app.appid) : beginMeasurement(mode, app.appid, mode === "download" ? (app.has_native_linux_binaries ? "linux" : "windows") : "");
         try {
           const value = mode === "disk" ? await getInstalledSize(app.appid)
-            : mode === "download" ? await getEstimate(app.appid, app.has_native_linux_binaries ? "linux" : "windows")
+            : mode === "download" ? await getEstimate(app.appid, app.has_native_linux_binaries ? "linux" : "windows", requiredSize)
               : await required(app);
           if (active && token === generation && isCurrent()) {
             freshness.mark(key, Date.now());
@@ -135,16 +149,6 @@ export function createSortData(onChange: () => void, onFailure: (error: unknown)
               const shared = applySortMeasurement(app, mode, value);
               record(key, value, !shared);
               if (invalidate) { unavailableRequired.add(app.appid); invalidatedRequired.add(app.appid); }
-            }
-          }
-          if (mode === "download" && value === null && active && token === generation && isCurrent() && game(app).required === undefined) {
-            const currentRequired = snapshotRequiredMeasurement(app.appid);
-            const fallback = await required(app);
-            if (active && token === generation && currentRequired() && fallback !== undefined) {
-              const shared = applySortMeasurement(app, "required", fallback);
-              record(keyFor(app, "required"), fallback, !shared);
-              if (fallback === null) { unavailableRequired.add(app.appid); invalidatedRequired.add(app.appid); }
-              else { unavailableRequired.delete(app.appid); invalidatedRequired.delete(app.appid); }
             }
           }
         } catch (error) {
