@@ -12,7 +12,10 @@ export function appForImage(image: Element): SteamApp | undefined {
   return undefined;
 }
 
+// Covers can have a language suffix or be custom images set by the user.
+const artworkSource = /\/(?:(?:library_(?:capsule|600x900|header)|header)(?:_[a-z0-9]+)*|customimages\/\d+p?)\.(?:jpe?g|png|webp)(?:\?|$)/i;
+
 export function isLibraryArtwork(image: Element, containerClass?: string): boolean {
   const root = image.parentElement;
-  return !!root && (image.matches("img[src*='/library_capsule.jpg'], img[src*='/library_600x900.jpg'], img[src*='/library_header.jpg']") || !!containerClass && root.classList.contains(containerClass));
+  return !!root && (artworkSource.test(image.getAttribute("src") || "") || !!containerClass && root.classList.contains(containerClass));
 }
