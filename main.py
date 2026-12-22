@@ -12,7 +12,7 @@ if plugin_dir not in sys.path:
     sys.path.insert(0, plugin_dir)
 
 from size_viewer.storage import installed_size, library_disks
-from size_viewer.appinfo import AppInfo
+from size_viewer.estimate import DownloadEstimator
 from size_viewer.cache import SizeCache
 from size_viewer.appearance import STYLES, PLACEMENTS, ROLES, valid_color, valid_style_colors, ACCENT_MODES, ACCENT_STATUSES, valid_accent_colors
 
@@ -25,7 +25,7 @@ class Plugin:
         self.settings = DEFAULTS.copy()
         self.lock = asyncio.Lock()
         self.scans = asyncio.Semaphore(2)
-        self.appinfo = AppInfo()
+        self.estimator = DownloadEstimator()
         self.info_lock = asyncio.Lock()
         self.cache_lock = asyncio.Lock()
         self.cache = SizeCache(Path(decky.DECKY_PLUGIN_RUNTIME_DIR) / "sizes.json")
@@ -150,10 +150,10 @@ class Plugin:
     async def get_library_disks(self):
         return await asyncio.to_thread(library_disks, Path.home() / ".local/share/Steam")
 
-    async def get_estimate(self, app_id: int, platform: str):
+    async def get_estimate(self, app_id: int, platform: str, required: int | None = None):
         async with self.info_lock:
-            path = Path.home() / ".local/share/Steam/appcache/appinfo.vdf"
-            return await asyncio.to_thread(self.appinfo.get, path, app_id, platform)
+            root = Path.home() / ".local/share/Steam/appcache"
+            return await asyncio.to_thread(self.estimator.get, root, app_id, platform, required)
 
     async def get_size_cache(self):
         async with self.cache_lock:

@@ -21,6 +21,7 @@ const sizeQueue = createWorkQueue<number>(300);
 const artworkCompatibility = createArtworkCompatibilityCheck();
 const estimates = new Map<string, { value: { download: number } | null; time: number }>();
 const estimatesPending = new Set<string>();
+const estimateInputs = new Map<string, number | null>();
 const details = new Map<number, number | null>();
 const detailChecks = new Map<number, number>();
 const detailVersions = new Map<number, number>();
@@ -158,14 +159,15 @@ function requestDetails(id: number): void {
   }
 }
 
-function requestEstimate(id: number, platform: string): void {
+function requestEstimate(id: number, platform: string, required: number | null): void {
   const current = generation;
   const key = `${id}:${platform}`;
   const cached = estimates.get(key);
-  if (estimatesPending.has(key) || (cached && Date.now() - cached.time < 300000)) return;
+  if (estimatesPending.has(key) || (cached && estimateInputs.get(key) === required && Date.now() - cached.time < 300000)) return;
   estimatesPending.add(key);
+  estimateInputs.set(key, required);
   const isCurrent = beginMeasurement("download", id, platform);
-  getEstimate(id, platform).then((value) => {
+  getEstimate(id, platform, required).then((value) => {
     if (!active || current !== generation || !isCurrent()) return;
     if (value) {
       estimates.set(key, { value, time: Date.now() });
@@ -295,7 +297,7 @@ function scan(): void {
         lines.push({ label: t("overlayDrive"), value: folder?.strUserLabel || folder?.strDriveName || library });
       }
     } else if (app.appid < 0x80000000) {
-      if (visible && (settings.required || accentMode === "dynamic")) requestDetails(app.appid);
+      if (visible && (settings.required || settings.download || accentMode === "dynamic")) requestDetails(app.appid);
       const status = installStatus(app, details.get(app.appid) ?? undefined, librarySpace || folders);
       accentColor = accentColors[status] || accentDefaults[status];
       if (settings.required) {
@@ -304,7 +306,8 @@ function scan(): void {
       }
       if (settings.download) {
         const platform = app.has_native_linux_binaries ? "linux" : "windows";
-        if (visible) requestEstimate(app.appid, platform);
+        // Wait for the required size when Steam is still loading it.
+        if (visible && (details.has(app.appid) || !subscriptions.has(app.appid))) requestEstimate(app.appid, platform, details.get(app.appid) ?? null);
         const estimate = estimates.get(`${app.appid}:${platform}`)?.value;
         if (estimate) lines.push({ label: t("overlayDownload"), value: `~${formatSize(estimate.download)}` });
       }
@@ -423,6 +426,7 @@ export function startOverlay(initial: Settings, onFailure: (error: unknown) => v
     detailVersions.clear();
     cache.clear();
     estimates.clear();
+    estimateInputs.clear();
     observer = undefined;
     documentSeen = undefined;
     if (timer !== undefined) window.clearTimeout(timer);

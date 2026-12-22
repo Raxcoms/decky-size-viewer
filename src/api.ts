@@ -31,7 +31,7 @@ export const setSetting = callable<["installed" | "disk" | "required" | "downloa
 export const getInstalledSize = callable<[number], InstalledSize | null>("get_installed_size");
 export const getLibraryDisks = callable<[], Record<string, string>>("get_library_disks");
 
-export const getEstimate = callable<[number, string], { download: number } | null>("get_estimate");
+export const getEstimate = callable<[number, string, number | null], { download: number } | null>("get_estimate");
 
 export type CachedValue = InstalledSize | { download: number } | number | null;
 export const getSizeCache = callable<[], Record<string, CachedValue>>("get_size_cache");
